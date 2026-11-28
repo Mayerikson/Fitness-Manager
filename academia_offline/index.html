@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12231e">
+  <title>Modo Academia Offline</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header>
+    <p class="brand">Fitness Manager</p>
+    <h1>Modo Academia</h1>
+    <p id="offline" role="status">Preparando acesso offline…</p>
+  </header>
+  <main>
+    <div class="actions">
+      <button id="new" type="button">Iniciar treino</button>
+      <button id="export" class="secondary" type="button" disabled>Exportar concluídos</button>
+    </div>
+    <p id="notice" role="status" hidden></p>
+    <section id="workout" aria-labelledby="title" hidden>
+      <h2 id="title">Treino</h2>
+      <label for="history">Treinos no celular</label>
+      <select id="history"></select>
+      <form id="set-form">
+        <label for="exercise">Exercício</label>
+        <select id="exercise"></select>
+        <div class="fields">
+          <div>
+            <label for="reps">Repetições</label>
+            <input id="reps" type="number" inputmode="numeric" required min="1" max="999" value="10">
+          </div>
+          <div>
+            <label for="load">Carga total (kg)</label>
+            <input id="load" type="text" inputmode="decimal" required maxlength="8" value="0">
+          </div>
+        </div>
+        <button type="submit">Salvar série</button>
+      </form>
+      <h3>Séries registradas</h3>
+      <p id="empty">Nenhuma série registrada.</p>
+      <ul id="entries"></ul>
+      <button id="finish" class="secondary" type="button">Concluir treino</button>
+      <button id="export-one" class="secondary" type="button" hidden>Exportar este treino</button>
+    </section>
+  </main>
+</body>
+</html>
