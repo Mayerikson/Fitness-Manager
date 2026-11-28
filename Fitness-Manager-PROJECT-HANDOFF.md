@@ -319,3 +319,9 @@ O Fitness Manager será bem-sucedido quando uma pessoa conseguir, com pouco temp
 7. explicar de forma clara por que o sistema recomendou uma mudança.
 
 **Direção final:** construir um produto fitness local-first, acessível, explicável, seguro e útil na prática. A tecnologia deve resolver o problema do usuário; não ser o objetivo por si só.
+
+
+Ao concluir uma alteração relevante, atualize este handoff na mesma entrega.
+Registre o que mudou, quais verificações foram executadas e seus resultados,
+o que ficou sem testar e qual é a próxima ação. Use apenas dados fictícios
+nos exemplos e mantenha dados pessoais, backups e credenciais fora do Git.
