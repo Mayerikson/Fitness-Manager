@@ -11,7 +11,7 @@ Fitness Manager 5.1.0-beta.5 is a single-user, local-first beta. The repository 
 - Local backup, SHA-256 manifest, SQLite integrity validation, and pre-restore safety copy.
 - Optional AES-256-GCM encrypted copy for a local Google Drive desktop-sync directory.
 - Append-only historical event records and basic audit triggers.
-- 48 automated unit/regression tests and GitHub Actions CI (CI execution on the remote repository remains to be observed).
+- Automated unit/regression tests and GitHub Actions CI. The beta verification below records the local test count and the status of remote CI.
 - Telegram text and voice/audio ingestion with optional local faster-whisper transcription, temporary-file cleanup, transcript preview, explicit confirmation, invalid-value rejection, per-update error isolation, and persistent offset advancement.
 - Optional UI/UX Pro Max integration guidance (not vendored).
 - PWA design brief; no production PWA implementation yet.
@@ -23,6 +23,20 @@ Fitness Manager 5.1.0-beta.5 is a single-user, local-first beta. The repository 
 - Supabase synchronization.
 - End-to-end integration tests in every supported agent host.
 - SAST, dependency vulnerability scanning, penetration testing, or independent security certification.
+
+## Beta verification — 2026-11-28
+
+The 5.1.0-beta.5 source snapshot was checked on Linux with Python 3.12.14. All application data used in the checks was synthetic.
+
+| Status | Check | Evidence |
+| --- | --- | --- |
+| PASS | Full automated suite | `python -m unittest discover -s tests -v` ran 58 tests successfully, including the optional encrypted backup and restore test. |
+| PASS | Release hygiene | `python scripts/audit_release.py .` returned `RELEASE AUDIT: PASS`. |
+| PASS | Telegram confirmation and deduplication | An isolated scenario called `scripts.telegram_gateway.handle_message` with a simulated client. An unauthorized sender had no effect. An authorized message created only a pending event. Confirmation saved one measurement. Replaying the original message and repeating confirmation left one event and one measurement. |
+| PASS | Separate SQLite recovery | The isolated scenario ran `python scripts/fitness_manager.py backup` and `python scripts/fitness_manager.py restore --from <backup>` against temporary storage. The restored database contained the expected records and `PRAGMA integrity_check` returned `ok`. |
+| NOT_RUN | Windows, remote CI, and live integrations | Windows installation and permissions, GitHub Actions runs, the real Telegram bot, actual speech transcription and Drive synchronization were outside this local verification. |
+
+Next action: verify installation and restore on Windows with a synthetic database, then validate one live Telegram confirmation cycle before calling the personal beta stable.
 
 ## Important conventions
 - Keep the root entry point named `SKILL.md`.

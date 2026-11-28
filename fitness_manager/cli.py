@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .db import APP_DIR, DB_PATH, initialize, session
 from .storage import create_backup, maybe_encrypt_for_drive, restore_backup
+from .workouts import add_workout_entry, create_workout
 
 
 def _date(value: str | None) -> str:
@@ -88,17 +89,14 @@ def cmd_workout(args) -> int:
                 raise ValueError(f"Workout session not found: {args.session_id}")
             session_id = args.session_id
         else:
-            cur = conn.execute(
-                "INSERT INTO workout_sessions(performed_at,session_name,duration_min,rpe,notes) VALUES(?,?,?,?,?)",
-                (_date(args.date), args.session, args.duration_min, args.session_rpe, args.session_notes),
+            session_id = create_workout(
+                conn, args.session, performed_at=_date(args.date), duration_min=args.duration_min,
+                rpe=args.session_rpe, notes=args.session_notes,
             )
-            session_id = cur.lastrowid
-        cur = conn.execute(
-            """INSERT INTO workout_entries(session_id,exercise,sets,reps,load_kg,rir,substitution_for,notes)
-               VALUES(?,?,?,?,?,?,?,?)""",
-            (session_id, args.exercise, args.sets, args.reps, args.load_kg, args.rir, args.substitution_for, args.notes),
+        record_id = add_workout_entry(
+            conn, session_id, args.exercise, args.sets, args.reps, load_kg=args.load_kg,
+            rir=args.rir, substitution_for=args.substitution_for, notes=args.notes,
         )
-        record_id = cur.lastrowid
     print(f"Workout entry saved: id={record_id} session_id={session_id} exercise={args.exercise}")
     return 0
 

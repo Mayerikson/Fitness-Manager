@@ -227,3 +227,41 @@ Novo agente ou desenvolvedor?
 Leia primeiro o [(https://github.com/Mayerikson/Fitness-Manager/blob/main/Fitness-Manager-PROJECT-HANDOFF.md)].
 Ele contém o contexto, as decisões arquiteturais,
 o estado atual e o roadmap do Fitness Manager.
+
+## Piloto local do Modo Academia
+
+A interface em Streamlit abre três demonstrações públicas no YouTube. Você pode iniciar um treino de teste, registrar séries e reabrir o histórico. O piloto cria um SQLite separado em `academia-piloto/treinos.sqlite` dentro da pasta local do Fitness Manager. Use só dados fictícios.
+
+Abra o CMD na raiz do projeto e execute os comandos abaixo um por vez.
+
+```cmd
+python -m pip install -r requirements-streamlit.txt
+python -m streamlit run ui_streamlit/app.py --server.address=0.0.0.0 --server.port=8501 --browser.gatherUsageStats=false
+```
+
+Para testar no celular, mantenha o PC ligado e conecte ambos à mesma rede Wi-Fi privada. Use `ipconfig` no CMD para descobrir o IPv4 do PC e acesse `http://IP-DO-PC:8501` no navegador do celular. O endereço deve usar o IP encontrado, por exemplo `http://192.168.1.25:8501`. O piloto não exige login, portanto rode apenas em rede confiável e encerre com Ctrl+C após o teste.
+
+Inicie um treino, escolha um exercício, abra **Ver execução no YouTube**, volte, preencha repetições e carga e toque em **Salvar série**. Recarregue a tela e confira a série em **Séries registradas**. O navegador precisa alcançar o PC e os vídeos precisam de internet.
+
+Após registrar pelo menos uma série, **Concluir treino** salva a conclusão e mostra séries, total de repetições e cargas por exercício. Selecione um treino concluído no histórico para rever o resumo. Treinos anteriores podem ser concluídos pela nova tela.
+
+## Modo Academia Offline no celular
+
+O app instalável em `academia_offline/` guarda treinos no armazenamento do aparelho (IndexedDB). Depois da primeira abertura com internet, você pode iniciar e concluir um treino em modo avião, mesmo com o PC desligado. Os vídeos do piloto em Streamlit continuam sendo links para o YouTube. Este app offline salva as séries e o histórico de treinos.
+
+### Publicar o app de treino
+
+1. Adicione os arquivos desta entrega ao repositório, preservando a pasta oculta `.github`. Envie o código para a branch padrão. Deixe os arquivos JSON exportados e o banco SQLite fora do Git.
+2. No GitHub, abra **Settings → Pages** e selecione **GitHub Actions** em **Source**.
+3. Abra **Actions → Publicar Modo Academia Offline → Run workflow** e escolha a branch padrão. Confira a URL HTTPS exibida pelo deploy. O fluxo publica somente a pasta `academia_offline/`. Se o repositório já publica um site pelo Pages, use outro repositório para essa publicação para preservar o site existente.
+
+### Testar sem internet
+
+1. Abra a URL HTTPS no celular com internet. Aguarde **Disponível offline**. Se quiser instalar, use **Instalar app** no Chrome ou **Compartilhar → Adicionar à Tela de Início** no Safari. Abra pelo ícone uma vez com internet e espere a mesma mensagem antes de gravar os treinos.
+2. Ative o modo avião. Abra o app, inicie um treino fictício, salve uma série e feche o app. Reabra e confira se o treino continua lá. Conclua o treino e toque em **Exportar este treino**. Para exportar o histórico concluído inteiro, use **Exportar concluídos**.
+3. Transfira o arquivo JSON para o PC por um meio privado. No Streamlit desta versão, abra **Importar treinos do celular**, selecione o arquivo e clique em **Importar**. Confira o número de treino que apareceu e abra seu resumo. Para o teste de duplicata, importe novamente o mesmo arquivo. O app deve contar aquele treino como já importado sem criar outra sessão.
+4. Guarde a exportação como cópia dos treinos. Limpar os dados do navegador ou do app pode apagar os registros locais. A transferência do JSON e a importação são manuais.
+
+Para testar a tela offline no PC antes de publicar, abra o CMD na raiz do projeto e execute `python -m http.server 8080 --bind 127.0.0.1 --directory academia_offline`. Abra `http://localhost:8080/` no navegador. O endereço HTTP de rede usado pelo Streamlit não prepara o cache offline no celular. Use a URL HTTPS do app para esse teste.
+
+Para abrir o importador no PC, execute `python -m streamlit run ui_streamlit/app.py --server.address=127.0.0.1 --server.port=8501 --browser.gatherUsageStats=false` na raiz desta versão. O importador grava no mesmo SQLite do piloto, usando uma transação por arquivo.

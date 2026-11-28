@@ -239,6 +239,8 @@ O projeto ainda não escolheu licença open source. Não adicionar MIT/Apache se
 5. Testar faster-whisper com áudio real em português, incluindo sotaques, ruído e números decimais.
 6. Validar que parser não salva ambiguidades ou unidades ausentes.
 
+**Validação local de 28/11/2026:** 58 testes passaram no Linux com Python 3.12.14. O gateway simulado confirmou a gravação somente após confirmação e a ausência de duplicatas no reenvio. Um backup foi restaurado em uma base temporária separada. As pendências de Windows, CI remoto e integrações reais permanecem abertas. Consulte os comandos e os resultados no [handoff técnico](docs/HANDOFF.md#beta-verification--2026-11-28).
+
 ### P1 — Interface temporária Streamlit
 
 1. Criar `ui_streamlit/` ou estrutura equivalente, sem misturar UI ao domínio.
@@ -325,3 +327,29 @@ Ao concluir uma alteração relevante, atualize este handoff na mesma entrega.
 Registre o que mudou, quais verificações foram executadas e seus resultados,
 o que ficou sem testar e qual é a próxima ação. Use apenas dados fictícios
 nos exemplos e mantenha dados pessoais, backups e credenciais fora do Git.
+
+## Piloto Streamlit do Modo Academia
+
+Foi adicionada uma primeira tela local em `ui_streamlit/app.py` para iniciar e reabrir treinos fictícios, abrir três referências de execução e registrar séries. A CLI e o piloto compartilham a gravação de treinos e séries. O piloto usa a estrutura SQLite existente em uma base separada.
+
+**Verificação:** os 58 testes de regressão e a auditoria de empacotamento passaram. O fluxo da tela foi exercitado com uma interface simulada e SQLite temporário. A instalação do Streamlit ficou bloqueada no ambiente de validação, então a execução do servidor e o teste no celular estão pendentes.
+
+**Próxima ação:** iniciar o piloto em uma rede privada seguindo a seção Modo Academia do README. Confirmar em um celular que a série permanece após recarregar a página.
+
+### Conclusão de treino no piloto
+
+A tela registra a conclusão no mesmo SQLite do piloto, mostra o resumo por exercício e deixa o treino concluído disponível para consulta. Uma tabela complementar é criada na primeira abertura. Treinos anteriores ficam em aberto até o usuário concluí-los. Não há migração do banco principal.
+
+**Verificação:** `python -m unittest discover -s tests -q` passou com 60 testes. A auditoria de empacotamento passou. O fluxo de conclusão e reabertura passou com Streamlit simulado e SQLite temporário.
+
+**Próxima ação:** validar no navegador do Windows a conclusão de um treino existente e a reabertura do resumo após reiniciar o Streamlit.
+
+### Registro offline no celular
+
+A rodada do piloto Streamlit pela rede local foi validada em Windows e no celular. Um treino fictício foi registrado e concluído no celular, e o SQLite do PC confirmou a série e o estado concluído.
+
+O app instalável em `academia_offline/` ganhou registro e conclusão local em IndexedDB e cache da interface via service worker. A exportação em JSON é manual. O Streamlit importa treinos concluídos na mesma base SQLite do piloto, preserva data e conclusão e retorna os IDs gravados. A importação é transacional e reimportar o mesmo treino não duplica os registros. Um identificador repetido com conteúdo diferente cancela a importação inteira.
+
+**Verificação desta entrega**. Os 63 testes automatizados e a auditoria de empacotamento passaram. O Chromium com viewport móvel recarregou sem rede, registrou uma série de 12,5 kg, reabriu o treino, concluiu e exportou o JSON ainda offline. O Streamlit importou esse arquivo, mostrou o resumo e identificou a segunda importação como duplicata. A consulta direta ao SQLite confirmou um único treino concluído. O deploy HTTPS e o modo avião em um celular físico ainda precisam de teste.
+
+**Próxima ação**. Publicar a interface estática em HTTPS, abrir no celular, ativar o modo avião, registrar um treino fictício e importar o JSON no PC. Use a seção Modo Academia Offline do README.
