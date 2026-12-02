@@ -2,7 +2,7 @@
 
 > Documento de continuidade para qualquer pessoa ou agente de IA que assumir o desenvolvimento. Leia este arquivo antes de propor alterações ou escrever código.
 
-**Versão de referência do repositório:** `5.1.0-beta.5`  
+**Versão de referência do repositório:** `5.1.0-beta.6`  
 **Idioma principal:** português brasileiro  
 **Estado:** beta pessoal — núcleo local em Python/SQLite; interface web ainda não implementada.  
 **Repositório:** https://github.com/Mayerikson/Fitness-Manager
@@ -49,7 +49,7 @@ A experiência desejada é direta: **abrir, consultar, executar, registrar, conf
 
 ## 4. Estado real do projeto — não confundir plano com implementação
 
-### Implementado no repositório 5.1.0-beta.5
+### Implementado no repositório 5.1.0-beta.6
 
 Conforme README, CHANGELOG e estrutura do código:
 
@@ -353,3 +353,28 @@ O app instalável em `academia_offline/` ganhou registro e conclusão local em I
 **Verificação desta entrega**. Os 63 testes automatizados e a auditoria de empacotamento passaram. O Chromium com viewport móvel recarregou sem rede, registrou uma série de 12,5 kg, reabriu o treino, concluiu e exportou o JSON ainda offline. O Streamlit importou esse arquivo, mostrou o resumo e identificou a segunda importação como duplicata. A consulta direta ao SQLite confirmou um único treino concluído. O deploy HTTPS e o modo avião em um celular físico ainda precisam de teste.
 
 **Próxima ação**. Publicar a interface estática em HTTPS, abrir no celular, ativar o modo avião, registrar um treino fictício e importar o JSON no PC. Use a seção Modo Academia Offline do README.
+
+
+### 02/12/2026 · Trilha operacional e limites locais
+
+- **Mudança:** adicionados eventos operacionais metadata-only no SQLite (schema v3), correlação por execução, consulta via CLI `trace`, limites configuráveis para timeout/tokens do modelo local e instrumentação do gateway Telegram.
+- **Privacidade:** o trace não armazena mensagens, transcrições, prompts, IDs de remetente/chat ou payloads de saúde; a ingestão continua em `integration_events` e a auditoria de gravações em `audit_log`.
+- **Verificação:** `python -m unittest discover -s tests -v` — 73 testes PASS; `python scripts/audit_release.py .` — RELEASE AUDIT: PASS.
+- **Revisão independente:** pendente; a implementação e a revisão foram feitas na mesma sessão.
+- **Próxima ação:** executar smoke test do gateway com um bot de teste e conferir o trace no banco local.
+
+
+## Anexos incorporados nesta revisão
+- `workflows/nutrition-image-intake.md`: especificação de ingestão nutricional por imagem, com estimativa e confirmação.
+- `workflows/n8n/nutrition-image-agent.template.json`: export n8n sanitizado e inativo; requer configuração local e gate de confirmação antes de escrita.
+
+Versão de documentação/workflow: `5.1.0-beta.8` (template n8n inativo e sanitizado; não é integração live).
+
+
+## 02/12/2026 — 5.1.0-beta.9: política de execução do Kit
+
+- **Mudança:** adicionada documentação `docs/KIT-EXECUTION-POLICY.md` mapeando limites existentes de polling, retry, áudio, pergunta, timeout/tokens do LLM local e traces SQLite. README, SKILL, `__init__` e VERSION alinhados em beta.9.
+- **Decisão:** nenhuma nova dependência, banco remoto ou telemetria remota; mantém-se local-first, allowlist de traces e confirmação humana.
+- **Verificação:** `python -m pytest -q -ra` — 80 passed, 21 subtests passed.
+- **Revisão independente:** pendente.
+- **Próxima ação:** manter esses limites como parte do gate de regressão; revisar apenas com dados de execução.

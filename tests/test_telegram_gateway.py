@@ -43,6 +43,13 @@ class TelegramGatewayTests(unittest.TestCase):
             with session(self.db) as conn:
                 self.assertEqual(conn.execute('SELECT COUNT(*) FROM measurements').fetchone()[0], 0)
                 self.assertEqual(conn.execute("SELECT COUNT(*) FROM integration_events WHERE status='pending'").fetchone()[0], 1)
+                trace_rows = conn.execute(
+                    "SELECT action,status,details_json FROM execution_events ORDER BY id"
+                ).fetchall()
+                self.assertTrue(any(row["action"] == "await_confirmation" and row["status"] == "PASS" for row in trace_rows))
+                trace_text = " ".join(row["details_json"] for row in trace_rows)
+                self.assertNotIn("72,4", trace_text)
+                self.assertNotIn("/peso", trace_text)
         finally:
             db_module.DB_PATH = original
 
@@ -219,6 +226,31 @@ class TelegramGatewayTests(unittest.TestCase):
         handle_message(fake, message, 42)
         self.assertEqual(fake.messages, [])
 
+
+
+    def test_process_update_events_share_one_correlation_id(self):
+        import fitness_manager.db as db_module
+        original = db_module.DB_PATH
+        db_module.DB_PATH = self.db
+        try:
+            fake = FakeTelegram()
+            updates = [{
+                "update_id": 700,
+                "message": {
+                    "message_id": 701,
+                    "text": "/peso 72,4",
+                    "from": {"id": 42},
+                    "chat": {"id": 42, "type": "private"},
+                },
+            }]
+            process_updates(fake, updates, 42, None)
+            with session(self.db) as conn:
+                rows = conn.execute("SELECT DISTINCT run_id FROM execution_events").fetchall()
+                actions = {row[0] for row in conn.execute("SELECT action FROM execution_events")}
+            self.assertEqual(len(rows), 1)
+            self.assertTrue({"message_received", "parse_text", "await_confirmation"} <= actions)
+        finally:
+            db_module.DB_PATH = original
 
 
 if __name__ == '__main__':

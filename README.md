@@ -2,7 +2,7 @@
 
 ### Seu treinamento, sua alimentação e sua evolução — organizados por dados.
 
-**Versão:** `5.1.0-beta.5`  
+**Versão:** `5.1.0-beta.9`  
 **Idioma principal:** português brasileiro  
 **Arquitetura:** local-first, model-portable  
 **Estágio:** beta pessoal, com CLI e integração opcional ao Telegram
@@ -99,6 +99,10 @@ python scripts/fitness_manager.py run --distance-km 4 --duration-min 30
 ```
 
 Os valores nutricionais não são inventados: calorias e macronutrientes permanecem desconhecidos se não forem fornecidos ou consultados em uma fonte de composição confiável.
+
+## Integração nutricional por imagem (opcional)
+
+A arquitetura de referência e o template n8n sanitizado estão em `workflows/nutrition-image-intake.md` e `workflows/n8n/nutrition-image-agent.template.json`. O fluxo está inativo e exige confirmação humana antes de gravar estimativas.
 
 ## Telegram: registro por mensagem
 
@@ -265,3 +269,29 @@ O app instalável em `academia_offline/` guarda treinos no armazenamento do apar
 Para testar a tela offline no PC antes de publicar, abra o CMD na raiz do projeto e execute `python -m http.server 8080 --bind 127.0.0.1 --directory academia_offline`. Abra `http://localhost:8080/` no navegador. O endereço HTTP de rede usado pelo Streamlit não prepara o cache offline no celular. Use a URL HTTPS do app para esse teste.
 
 Para abrir o importador no PC, execute `python -m streamlit run ui_streamlit/app.py --server.address=127.0.0.1 --server.port=8501 --browser.gatherUsageStats=false` na raiz desta versão. O importador grava no mesmo SQLite do piloto, usando uma transação por arquivo.
+
+
+### Operational trace
+
+Use `python scripts/fitness_manager.py trace --limit 50` to inspect recent metadata-only execution events, or `python scripts/fitness_manager.py trace --run-id <id>` to follow one Telegram operation. The trace excludes raw messages, transcripts, prompts, sender identifiers, and health payloads. It complements (and does not replace) the ingestion queue and domain audit log.
+
+See [`docs/OBSERVABILITY.md`](docs/OBSERVABILITY.md) for trace commands, event semantics, privacy exclusions, and execution bounds.
+
+
+## Personalização de treino
+
+A UI Streamlit do Modo Academia inclui sugestões individualizadas com base no
+estado de treino, pausa, objetivo e histórico do exercício. As sugestões são
+propostas revisáveis, não prescrições automáticas. Consulte
+[docs/TRAINING-PERSONALIZATION.md](docs/TRAINING-PERSONALIZATION.md).
+
+## Contratos de dados
+
+Os contratos versionados de séries e eventos estão em
+[docs/DATA-CONTRACTS.md](docs/DATA-CONTRACTS.md). A camada de domínio valida
+séries antes de gravar e o SQLite mantém as constraints.
+
+
+## Engenharia e execução limitada
+
+Consulte [docs/KIT-EXECUTION-POLICY.md](docs/KIT-EXECUTION-POLICY.md) para o mapeamento dos limites operacionais e da observabilidade local.

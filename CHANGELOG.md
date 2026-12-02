@@ -1,3 +1,15 @@
+## 5.1.0-beta.9 — alinhamento com a política de execução do Kit
+
+- Documentado o mapeamento dos limites existentes para o contrato reutilizável do Kit.
+- Reforçada a decisão de manter SQLite/local-first, allowlist de traces e ausência de fallback remoto automático.
+- Nenhuma integração externa ou nova dependência foi ativada.
+- Verificação: `python -m pytest -q -ra` — 80 passed, 21 subtests passed.
+
+## 5.1.0-beta.8 — integração de referências anexadas
+- Adicionado contrato para estimativas nutricionais por imagem com confirmação humana.
+- Adicionado template n8n sanitizado e inativo, sem credenciais ou IDs privados.
+- Documentada a integração opcional Evolution API/Vision/Structured Output.
+
 # Changelog
 
 ## 5.1.0-beta.5 — correções
@@ -46,3 +58,32 @@
 - Separação de dados pessoais e materiais privados.
 - Documentação de produto, arquitetura e segurança.
 - Entrada portátil `SKILL.md` e módulos internos `MODULE.md`.
+
+
+## 5.1.0-beta.6 — 2026-12-02
+
+- Added append-only, metadata-only execution traces with correlation IDs and canonical statuses.
+- Added `fitness_manager trace` to inspect recent execution events or filter by run ID.
+- Instrumented Telegram text, voice, confirmation, deduplication, and local-model paths without logging message content or health payloads.
+- Added configurable, bounded local-LLM timeout and output-token limits; overlong questions are rejected rather than silently truncated.
+- Capped local-model HTTP response bodies at 64 KB.
+- Limited Telegram polling batches to 50 updates and added bounded exponential retry backoff.
+- Added SQLite schema v3 and migration coverage for existing v2 databases.
+
+
+## 5.1.0-beta.7 — Contratos e recomendações individualizadas
+
+- Contratos versionados para séries e eventos operacionais.
+- Validação determinística de séries antes da gravação.
+- Sugestões de treino baseadas no estado de treino, intervalo e histórico do exercício.
+- Progressão condicionada a duas sessões com RIR registrado; sem inventar cargas.
+- UI do Modo Academia permite calcular e salvar proposta revisável.
+- Dor/sintomas bloqueiam recomendações de carga; propostas exigem revisão humana.
+
+
+## 5.1.0-beta.9 — alinhamento com a política de execução do Kit
+
+- Documentado o mapeamento dos limites existentes para o contrato reutilizável do Kit.
+- Reforçada a decisão de manter SQLite/local-first, allowlist de traces e ausência de fallback remoto automático.
+- Nenhuma integração externa ou nova dependência foi ativada.
+- Verificação: suíte de regressão a executar nesta entrega.

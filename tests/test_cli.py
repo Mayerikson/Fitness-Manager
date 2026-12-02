@@ -66,5 +66,26 @@ class CliTests(unittest.TestCase):
         self.run_cli("run", "--distance-km", "16", "--duration-min", "100", expected=2)
 
 
+    def test_trace_command_shows_metadata_only_events(self):
+        self.run_cli("init")
+        conn = sqlite3.connect(Path(self.temp.name) / "fitness_manager.sqlite")
+        try:
+            conn.execute(
+                """INSERT INTO execution_events
+                   (run_id,component,action,status,reason_code,details_json)
+                   VALUES(?,?,?,?,?,?)""",
+                ("fm-20261202T100000-a1b2c3d4", "ingestion", "parse_text", "PASS",
+                 "supported_payload", '{"payload_type":"measurement"}'),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        output = self.run_cli("trace", "--limit", "10")
+        self.assertIn("ingestion.parse_text", output)
+        self.assertIn("supported_payload", output)
+        self.assertNotIn("message_text", output)
+
+
+
 if __name__ == "__main__":
     unittest.main()

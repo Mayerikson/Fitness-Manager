@@ -20,7 +20,7 @@ class DatabaseTests(unittest.TestCase):
     def test_schema_initializes_and_integrity_is_ok(self):
         with session(self.db) as conn:
             version = conn.execute("PRAGMA user_version").fetchone()[0]
-            self.assertEqual(version, 2)
+            self.assertEqual(version, 3)
             self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0], "ok")
 
     def test_schema_v1_upgrade_adds_integration_tables(self):
@@ -29,7 +29,7 @@ class DatabaseTests(unittest.TestCase):
             conn.execute("PRAGMA user_version=1")
         initialize(self.db)
         with session(self.db) as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 2)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 3)
             tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.assertIn("integration_events", tables)
             self.assertIn("integration_state", tables)
@@ -109,6 +109,20 @@ class DatabaseTests(unittest.TestCase):
             stream.write(b"tamper")
         with self.assertRaises(ValueError):
             verify_backup(backup)
+
+
+    def test_schema_v2_upgrade_adds_execution_trace(self):
+        with session(self.db) as conn:
+            conn.execute("PRAGMA user_version=2")
+        initialize(self.db)
+        with session(self.db) as conn:
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 3)
+            tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            self.assertIn("execution_events", tables)
+            triggers = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='trigger'")}
+            self.assertIn("immutable_execution_events_update", triggers)
+            self.assertIn("immutable_execution_events_delete", triggers)
+
 
 
 if __name__ == "__main__":

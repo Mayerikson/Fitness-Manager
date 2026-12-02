@@ -15,6 +15,7 @@ from fitness_manager.gym_pilot import (
     complete_workout, initialize_pilot, list_entries, list_workouts, save_set, summarize,
 )
 from fitness_manager.workouts import create_workout
+from fitness_manager.training_recommendations import save_suggestion, suggest_training
 
 EXERCISES = {
     "Supino reto com barra": "https://youtu.be/EZMYCLKuGow",
@@ -89,13 +90,57 @@ def render(db_path):
     else:
         exercise = st.selectbox("Exercício", list(EXERCISES))
         st.link_button("Ver execução no YouTube", EXERCISES[exercise])
+
+        with st.expander("Recomendação personalizada", expanded=True):
+            training_status = st.selectbox(
+                "Seu momento de treino",
+                ["new", "returning", "regular"],
+                format_func={"new": "Começando agora", "returning": "Voltando após uma pausa",
+                             "regular": "Treinando regularmente"}.__getitem__,
+            )
+            days_off = None
+            if training_status == "returning":
+                days_off = st.number_input("Dias sem treinar", min_value=1, max_value=3650, value=30, step=1)
+            goal = st.selectbox("Objetivo principal", ["general", "hypertrophy", "strength", "endurance"],
+                                format_func={"general": "Condicionamento geral", "hypertrophy": "Hipertrofia",
+                                             "strength": "Força", "endurance": "Resistência"}.__getitem__)
+            pain_or_symptoms = st.checkbox("Estou com dor ou algum sintoma que afeta o treino")
+            suggestion_context = (exercise, training_status, goal, int(days_off) if days_off is not None else None,
+                                  pain_or_symptoms)
+            if st.button("Calcular sugestão", key="suggest_training"):
+                with session(db_path) as conn:
+                    suggestion = suggest_training(
+                        conn, exercise=exercise, training_status=training_status, goal=goal,
+                        days_off=int(days_off) if days_off is not None else None,
+                        pain_or_symptoms=pain_or_symptoms,
+                    )
+                st.session_state.training_suggestion = suggestion
+                st.session_state.training_suggestion_context = suggestion_context
+            suggestion = st.session_state.get("training_suggestion")
+            if suggestion and st.session_state.get("training_suggestion_context") == suggestion_context:
+                if suggestion["status"] == "BLOCKED":
+                    st.warning(suggestion["reason"])
+                else:
+                    st.write(f"**{suggestion['status']}**")
+                    st.write(f"Séries: {suggestion['plan']['sets']} · Repetições: {suggestion['plan']['reps']}")
+                    st.write(f"Esforço: {suggestion['plan']['intensity']}")
+                    st.write(suggestion["plan"]["load_selection"])
+                    st.caption(suggestion["plan"]["progression"])
+                    st.caption(suggestion["disclaimer"])
+                    if st.button("Salvar como proposta para revisão", key="save_training_suggestion"):
+                        with session(db_path) as conn:
+                            decision_id = save_suggestion(conn, suggestion)
+                        st.success(f"Proposta registrada para revisão (decisão #{decision_id}).")
+
         with st.form("register_set"):
             reps = st.number_input("Repetições", min_value=1, value=10, step=1)
             load = st.number_input("Carga total (kg)", min_value=0.0, value=0.0, step=0.5)
+            rir_unknown = st.checkbox("Não sei estimar repetições em reserva (RIR)")
+            rir = None if rir_unknown else st.number_input("Repetições em reserva (RIR)", min_value=0.0, max_value=10.0, value=3.0, step=0.5)
             save = st.form_submit_button("Salvar série", type="primary")
         if save:
             try:
-                save_set(db_path, workout_id, exercise, reps, load)
+                save_set(db_path, workout_id, exercise, reps, load, rir=rir)
             except ValueError as exc:
                 st.warning(str(exc))
             except sqlite3.Error:
@@ -104,7 +149,7 @@ def render(db_path):
                 st.success("Série salva.")
 
     with session(db_path) as conn:
-        entries = list_entries(conn, workout_id)
+        entries = list_entries(conn, workout_id, include_rir=True)
     if not completed and st.button("Concluir treino", disabled=not entries):
         try:
             complete_workout(db_path, workout_id)
@@ -125,7 +170,7 @@ def render(db_path):
     if not entries:
         st.info("Nenhuma série registrada neste treino.")
     for entry in reversed(entries):
-        st.text(f"{entry['exercise']} · {entry['sets']} série(s) × {entry['reps']} rep. · {format_load(entry['load_kg'])}")
+        st.text(f"{entry['exercise']} · {entry['sets']} série(s) × {entry['reps']} rep. · {format_load(entry['load_kg'])} · RIR {entry['rir'] if entry['rir'] is not None else 'n/d'}")
 
 
 if __name__ == "__main__":

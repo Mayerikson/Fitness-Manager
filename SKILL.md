@@ -3,7 +3,7 @@ name: fitness-manager
 description: Manage the user's fitness journey across resistance training, nutrition, body measurements, running up to 15 km, and evidence-based progress reviews. Use when logging food, workouts, weight, measurements, planning training, changing programs, or reviewing progress.
 compatibility: Portable Agent Skills core. Requires an agent host with filesystem access to use local scripts; external web access is optional and never required for local logging.
 metadata:
-  version: "5.1.0-beta.5"
+  version: "5.1.0-beta.9"
   language: "pt-BR"
   architecture: "portable-modular-local-first"
 ---
