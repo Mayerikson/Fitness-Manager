@@ -2,7 +2,7 @@
 
 ## Current state
 
-Fitness Manager 5.1.0-beta.5 is a single-user, local-first beta. The repository contains a portable Skill entry point, role prompts, bounded workflows, a modular Python/SQLite CLI, backup and restore operations, automated tests, CI, adapters, governance modules, and product documentation.
+Fitness Manager 5.1.0-beta.6 is a single-user, local-first beta. The repository contains a portable Skill entry point, role prompts, bounded workflows, a modular Python/SQLite CLI, backup and restore operations, automated tests, CI, adapters, governance modules, and product documentation.
 
 ## Implemented versus planned
 
@@ -84,3 +84,22 @@ The beta now supports Telegram voice/audio ingestion through optional local fast
 - Generated spoken-number parsing for the 101–199 range.
 - Preserved original exercise spelling and accents using source-offset mapping.
 - Clarified the three-screen UX direction: Hoje, Modo Academia, and Dashboard.
+
+
+### 02/12/2026 · Trilha operacional e limites locais
+
+- **Mudança:** adicionados eventos operacionais metadata-only no SQLite (schema v3), correlação por execução, consulta via CLI `trace`, limites configuráveis para timeout/tokens do modelo local e instrumentação do gateway Telegram.
+- **Privacidade:** o trace não armazena mensagens, transcrições, prompts, IDs de remetente/chat ou payloads de saúde; a ingestão continua em `integration_events` e a auditoria de gravações em `audit_log`.
+- **Verificação:** `python -m unittest discover -s tests -v` — 73 testes PASS; `python scripts/audit_release.py .` — RELEASE AUDIT: PASS.
+- **Revisão independente:** pendente; a implementação e a revisão foram feitas na mesma sessão.
+- **Próxima ação:** executar smoke test do gateway com um bot de teste e conferir o trace no banco local.
+
+### 02/12/2026 · Verificação beta.7 — contratos e treino individualizado
+
+- **Versão atual:** `5.1.0-beta.7` (esta nota substitui as contagens beta.6 anteriores).
+- **Mudança:** contrato `fitness.workout-entry.v1` validado antes da gravação; versão do contrato registrada nos eventos; recomendação de treino individualizada e revisável na CLI e no Modo Academia.
+- **Regras de segurança:** iniciante sem histórico recebe baseline sem carga inventada; retorno após pausa não reutiliza carga antiga automaticamente; dor/sintomas bloqueiam sugestão; progressão depende de duas sessões com faixa superior de repetições e RIR registrado, com revisão humana.
+- **Verificação:** `python -m pytest -q` — 80 testes PASS e 21 subtests PASS. Smoke tests com banco SQLite temporário: iniciante → `NEEDS_BASELINE`; retorno após 45 dias → `CONSERVATIVE_RETURN`; dor/sintomas → `BLOCKED`. `python scripts/audit_release.py .` — `RELEASE AUDIT: PASS` após remoção dos caches de teste.
+- **Dados:** nenhum banco pessoal ou registro real foi usado; testes isolados em armazenamento temporário.
+- **Revisão independente:** pendente.
+- **Próxima ação:** instalar e testar no Windows do usuário, preservando backup antes de apontar para o banco pessoal; validar gateway Telegram com bot de teste antes de ativar credenciais reais.

@@ -12,6 +12,7 @@ from pathlib import Path
 from .db import APP_DIR, DB_PATH, initialize, session
 from .storage import create_backup, maybe_encrypt_for_drive, restore_backup
 from .workouts import add_workout_entry, create_workout
+from .training_recommendations import save_suggestion, suggest_training
 
 
 def _date(value: str | None) -> str:
@@ -191,6 +192,34 @@ def cmd_audit(args) -> int:
     return 0
 
 
+def cmd_trace(args) -> int:
+    if not 1 <= args.limit <= 500:
+        raise ValueError("Trace limit must be between 1 and 500")
+    with _connect_ready() as conn:
+        if args.run_id:
+            rows = conn.execute(
+                """SELECT occurred_at,run_id,component,action,status,reason_code,duration_ms,details_json
+                   FROM execution_events WHERE run_id=? ORDER BY id DESC LIMIT ?""",
+                (args.run_id, args.limit),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """SELECT occurred_at,run_id,component,action,status,reason_code,duration_ms,details_json
+                   FROM execution_events ORDER BY id DESC LIMIT ?""",
+                (args.limit,),
+            ).fetchall()
+    if not rows:
+        print("No execution trace events.")
+    for row in rows:
+        print(
+            f"{row['occurred_at']} | {row['run_id']} | "
+            f"{row['component']}.{row['action']} | {row['status']} | "
+            f"{row['reason_code'] or '-'} | {row['duration_ms'] if row['duration_ms'] is not None else '-'} ms | "
+            f"{row['details_json']}"
+        )
+    return 0
+
+
 def cmd_history(args) -> int:
     with _connect_ready() as conn:
         queries = [
@@ -246,6 +275,19 @@ def cmd_restore(args) -> int:
     return 0
 
 
+
+def cmd_training_plan(args) -> int:
+    with _connect_ready() as conn:
+        suggestion = suggest_training(
+            conn, exercise=args.exercise, training_status=args.training_status,
+            goal=args.goal, days_off=args.days_off, pain_or_symptoms=args.pain_or_symptoms,
+        )
+        decision_id = save_suggestion(conn, suggestion)
+    suggestion["decision_id"] = decision_id
+    print(json.dumps(suggestion, ensure_ascii=False, indent=2))
+    return 0 if suggestion["status"] != "BLOCKED" else 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="fitness_manager", description="Local-first Fitness Manager data CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -267,6 +309,11 @@ def build_parser() -> argparse.ArgumentParser:
     audit = sub.add_parser("audit", help="Show recent local audit events")
     audit.add_argument("--limit", type=int, default=50)
     audit.set_defaults(func=cmd_audit)
+
+    trace = sub.add_parser("trace", help="Show privacy-preserving operational execution events")
+    trace.add_argument("--limit", type=int, default=50)
+    trace.add_argument("--run-id", help="Filter by one execution correlation ID")
+    trace.set_defaults(func=cmd_trace)
 
     weigh = sub.add_parser("weigh-in", help="Record body weight")
     weigh.add_argument("--weight", type=float, required=True)
@@ -355,6 +402,14 @@ def build_parser() -> argparse.ArgumentParser:
     drive = sub.add_parser("configure-drive", help="Configure an existing local Google Drive sync folder")
     drive.add_argument("--path", required=True)
     drive.set_defaults(func=cmd_configure_drive)
+    training = sub.add_parser("training-plan", help="Suggest an individualized, reviewable training starting point")
+    training.add_argument("--exercise", required=True)
+    training.add_argument("--training-status", required=True, choices=["new", "returning", "regular"])
+    training.add_argument("--goal", choices=["general", "hypertrophy", "strength", "endurance"], default="general")
+    training.add_argument("--days-off", type=int, help="Days since last training if not inferable from local history")
+    training.add_argument("--pain-or-symptoms", action="store_true", help="Blocks load/progression suggestions")
+    training.set_defaults(func=cmd_training_plan)
+
     return parser
 
 

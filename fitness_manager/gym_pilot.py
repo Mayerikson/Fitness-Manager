@@ -25,21 +25,22 @@ def list_workouts(conn):
     """).fetchall()
 
 
-def list_entries(conn, workout_id):
-    return conn.execute("""
-        SELECT exercise, sets, reps, load_kg
-        FROM workout_entries WHERE session_id=? ORDER BY id
-    """, (workout_id,)).fetchall()
+def list_entries(conn, workout_id, include_rir=False):
+    columns = "exercise, sets, reps, load_kg, rir" if include_rir else "exercise, sets, reps, load_kg"
+    return conn.execute(
+        f"SELECT {columns} FROM workout_entries WHERE session_id=? ORDER BY id",
+        (workout_id,),
+    ).fetchall()
 
 
-def save_set(db_path, workout_id, exercise, reps, load):
+def save_set(db_path, workout_id, exercise, reps, load, rir=None):
     with session(db_path) as conn:
         conn.execute("BEGIN IMMEDIATE")
         if conn.execute(
             "SELECT 1 FROM gym_workout_completions WHERE session_id=?", (workout_id,)
         ).fetchone():
             raise ValueError("Este treino já foi concluído.")
-        add_workout_entry(conn, workout_id, exercise, 1, reps, load_kg=load)
+        add_workout_entry(conn, workout_id, exercise, 1, reps, load_kg=load, rir=rir)
 
 
 def complete_workout(db_path, workout_id):

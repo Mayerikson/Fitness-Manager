@@ -4,3 +4,9 @@ Use `workflows/training-review.md` first. For exact course prescriptions, consul
 
 
 For occupied equipment, use `workflows/exercise-substitution.md`: provide 3-4 defensible options where available, classify equivalence, explain differences, and verify video mapping. For illness, pain, low energy, or time constraints, use `workflows/training-contingency.md`; never prescribe a generic replacement workout for fever or injury.
+
+
+For app-generated suggestions, follow `docs/TRAINING-PERSONALIZATION.md`.
+Never derive working load from height, sex or body weight. Require a recorded
+baseline, use RIR only when explicitly logged, do not progress from calendar
+alone, and block load suggestions when pain or symptoms are reported.

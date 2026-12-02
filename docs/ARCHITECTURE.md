@@ -51,3 +51,10 @@ The PWA/mobile target will use browser microphone capture and an authenticated l
 
 ### 9. Local processing and provider boundaries
 Routine CRUD, supported text parsing, supported audio transcription, calculations, validation, confirmation, and local reporting do not call an LLM. faster-whisper is an optional local dependency; its model weights may need an initial download and can then be cached for offline inference. Local interpretation remains deterministic and deliberately bounded. An optional local LLM may answer explicit questions but is not used to decide whether a health record should be committed. Cloud AI/transcription is disabled by default and would require explicit opt-in.
+
+
+### 10. Operational decision traces (v5.1.0-beta.6)
+
+The Telegram gateway writes metadata-only execution events to `execution_events`, with a correlation ID, component/action, canonical status, reason code, optional duration, and allowlisted non-content details. Message bodies, prompts, transcripts, sender/chat IDs, and health payloads are excluded from this operational trace. Events are append-only and can be inspected with `python scripts/fitness_manager.py trace --limit 50` or filtered with `--run-id`. The existing `integration_events` table remains the source for pending/confirmed ingestion; `audit_log` remains the record of domain-table writes. These three records serve different purposes and are not interchangeable.
+
+See [`docs/OBSERVABILITY.md`](docs/OBSERVABILITY.md) for trace commands, event semantics, privacy exclusions, and execution bounds.

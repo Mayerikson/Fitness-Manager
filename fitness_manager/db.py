@@ -10,7 +10,7 @@ from typing import Optional
 APP_DIR = Path(os.environ.get("FITNESS_MANAGER_HOME", Path.home() / ".fitness-manager")).expanduser()
 DB_PATH = Path(os.environ.get("FITNESS_MANAGER_DB", APP_DIR / "fitness_manager.sqlite")).expanduser()
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA = r"""
 CREATE TABLE IF NOT EXISTS profile (
@@ -147,6 +147,26 @@ CREATE TABLE IF NOT EXISTS integration_state (
     state_value TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+
+-- Operational traces contain metadata only; never store message text or health payloads here.
+CREATE TABLE IF NOT EXISTS execution_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL CHECK(length(run_id) BETWEEN 8 AND 96),
+    component TEXT NOT NULL CHECK(length(component) BETWEEN 1 AND 48),
+    action TEXT NOT NULL CHECK(length(action) BETWEEN 1 AND 64),
+    status TEXT NOT NULL CHECK(status IN ('PASS','FAIL','BLOCKED','SKIPPED','NOT_RUN','NOT_APPLICABLE')),
+    reason_code TEXT,
+    duration_ms INTEGER CHECK(duration_ms IS NULL OR duration_ms >= 0),
+    details_json TEXT NOT NULL DEFAULT '{}' CHECK(length(details_json) <= 2000),
+    occurred_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_execution_events_run ON execution_events(run_id, id);
+CREATE INDEX IF NOT EXISTS idx_execution_events_time ON execution_events(occurred_at DESC);
+
+CREATE TRIGGER IF NOT EXISTS immutable_execution_events_update BEFORE UPDATE ON execution_events
+BEGIN SELECT RAISE(ABORT,'execution events are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS immutable_execution_events_delete BEFORE DELETE ON execution_events
+BEGIN SELECT RAISE(ABORT,'execution events are append-only'); END;
 
 CREATE TRIGGER IF NOT EXISTS audit_profile_insert AFTER INSERT ON profile BEGIN
   INSERT INTO audit_log(table_name,action,record_id) VALUES('profile','INSERT',NEW.id);

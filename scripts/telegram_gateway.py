@@ -25,6 +25,22 @@ from fitness_manager.ingestion import (  # noqa: E402
 )
 from fitness_manager.local_llm import ask_local_model  # noqa: E402
 from fitness_manager.audio import MAX_AUDIO_BYTES, transcribe_audio_local  # noqa: E402
+from fitness_manager.observability import new_run_id, record_execution_event  # noqa: E402
+
+
+def _trace(run_id: str, component: str, action: str, status: str,
+           reason_code: str | None = None, duration_ms: int | None = None,
+           details: dict | None = None) -> None:
+    """Persist metadata-only telemetry; never persist message bodies or health payloads."""
+    try:
+        with session() as conn:
+            record_execution_event(
+                conn, run_id=run_id, component=component, action=action, status=status,
+                reason_code=reason_code, duration_ms=duration_ms, details=details,
+            )
+    except Exception as exc:
+        # Observability must not interrupt ingestion; expose the telemetry failure safely.
+        print(f"Execution trace write failed: {type(exc).__name__}", file=sys.stderr)
 
 
 class TelegramClient:
@@ -131,22 +147,26 @@ def _format_candidate(payload: dict) -> str:
     return 'Registro identificado.'
 
 
-def _handle_voice_message(client, message: dict, sender_id: int, chat_id: int) -> None:
+def _handle_voice_message(client, message: dict, sender_id: int, chat_id: int, run_id: str) -> None:
     media = message.get("voice") or message.get("audio") or {}
     file_id = media.get("file_id")
     file_size = int(media.get("file_size", 0) or 0)
     duration = int(media.get("duration", 0) or 0)
     message_id = str(message.get("message_id", ""))
     if not file_id or not message_id:
+        _trace(run_id, "telegram", "validate_voice", "BLOCKED", "voice_metadata_missing")
         client.send(chat_id, "Nao consegui identificar o arquivo de audio. Nada foi registrado.")
         return
     if file_size > MAX_AUDIO_BYTES:
+        _trace(run_id, "telegram", "validate_voice", "BLOCKED", "audio_size_limit", details={"audio_bytes": file_size})
         client.send(chat_id, "Audio acima do limite de 15 MB. Nada foi registrado.")
         return
     if duration > 300:
+        _trace(run_id, "telegram", "validate_voice", "BLOCKED", "audio_duration_limit", details={"audio_duration_sec": duration})
         client.send(chat_id, "Audio acima do limite de 5 minutos. Envie uma mensagem mais curta.")
         return
 
+    started = time.monotonic()
     try:
         audio_bytes = client.download_audio(file_id, MAX_AUDIO_BYTES)
         mime = str(media.get("mime_type", "")).lower()
@@ -156,14 +176,29 @@ def _handle_voice_message(client, message: dict, sender_id: int, chat_id: int) -
             audio_path.write_bytes(audio_bytes)
             result = transcribe_audio_local(audio_path, language="pt")
         transcript = result["text"].strip()
+        _trace(
+            run_id, "audio", "transcribe", "PASS", "local_transcription_complete",
+            duration_ms=int((time.monotonic() - started) * 1000),
+            details={"audio_bytes": len(audio_bytes), "audio_duration_sec": duration,
+                     "transcript_chars": len(transcript)},
+        )
     except RuntimeError as exc:
+        _trace(run_id, "audio", "transcribe", "BLOCKED", "audio_processing_blocked",
+               duration_ms=int((time.monotonic() - started) * 1000),
+               details={"exception_type": type(exc).__name__})
         client.send(chat_id, f"Nao foi possivel processar o audio localmente: {exc} Nenhum registro foi criado.")
         return
-    except Exception:
+    except Exception as exc:
+        _trace(run_id, "audio", "transcribe", "FAIL", "audio_processing_failed",
+               duration_ms=int((time.monotonic() - started) * 1000),
+               details={"exception_type": type(exc).__name__})
         client.send(chat_id, "Falha inesperada ao processar o audio. Nenhum registro foi criado.")
         return
 
     payload = parse_message(transcript)
+    _trace(run_id, "ingestion", "parse_voice", "PASS" if payload else "BLOCKED",
+           "supported_voice_payload" if payload else "unsupported_voice_payload",
+           details={"candidate_type": payload.get("type") if payload else "unsupported"})
     source = "telegram_voice"
     with session() as conn:
         event_id, inserted = create_inbound_event(
@@ -172,11 +207,17 @@ def _handle_voice_message(client, message: dict, sender_id: int, chat_id: int) -
             message_text=transcript, payload=payload,
         )
     if not inserted:
+        _trace(run_id, "ingestion", "deduplicate_voice", "SKIPPED", "duplicate_external_event",
+               details={"record_id": event_id, "duplicate": True})
         client.send(chat_id, f"Esse audio ja foi processado (registro {event_id}); nao dupliquei a gravacao.")
         return
     if payload is None:
+        _trace(run_id, "ingestion", "await_confirmation", "BLOCKED", "unsupported_voice_payload",
+               details={"record_id": event_id})
         client.send(chat_id, f"Transcricao local: \"{transcript[:1200]}\"\n\nNao consegui identificar um registro suportado com seguranca. Nada foi gravado. Voce pode enviar a informacao em texto usando /ajuda.")
         return
+    _trace(run_id, "ingestion", "await_confirmation", "PASS", "explicit_confirmation_required",
+           details={"record_id": event_id, "candidate_type": payload.get("type")})
     client.send(
         chat_id,
         f"Transcricao local: \"{transcript[:1000]}\"\n\n"
@@ -190,8 +231,11 @@ def handle_message(client: TelegramClient, message: dict, allowed_user_id: int) 
     chat = message.get('chat') or {}
     if chat.get('type') != 'private' or sender.get('id') != allowed_user_id:
         return
+    run_id = str(message.get("_fm_trace_run_id") or new_run_id("tg"))
+    _trace(run_id, "telegram", "message_received", "PASS", "allowlisted_private_message",
+           details={"message_kind": "voice" if (message.get("voice") or message.get("audio")) else "text"})
     if message.get("voice") or message.get("audio"):
-        _handle_voice_message(client, message, int(sender["id"]), int(chat["id"]))
+        _handle_voice_message(client, message, int(sender["id"]), int(chat["id"]), run_id)
         return
     text = (message.get('text') or '').strip()
     if not text:
@@ -199,6 +243,7 @@ def handle_message(client: TelegramClient, message: dict, allowed_user_id: int) 
         return
 
     if text == '/ajuda' or text == '/start':
+        _trace(run_id, "telegram", "help_response", "PASS", "help_command")
         client.send(chat['id'], _help_text())
         return
     if text.startswith('/confirmar '):
@@ -207,10 +252,16 @@ def handle_message(client: TelegramClient, message: dict, allowed_user_id: int) 
             event_id = int(text.split(None, 1)[1])
             with session() as conn:
                 summary = confirm_event(conn, event_id)
+            _trace(run_id, "ingestion", "confirm_record", "PASS", "user_confirmed",
+                   details={"record_id": event_id})
             client.send(chat['id'], summary)
         except (ValueError, TypeError) as exc:
+            _trace(run_id, "ingestion", "confirm_record", "BLOCKED", "confirmation_not_pending",
+                   details={"exception_type": type(exc).__name__})
             client.send(chat['id'], str(exc))
         except sqlite3.IntegrityError:
+            _trace(run_id, "ingestion", "confirm_record", "FAIL", "integrity_constraint",
+                   details={"record_id": event_id})
             # A constraint failure must not poison Telegram polling forever.
             if event_id is not None:
                 with session() as conn:
@@ -222,25 +273,39 @@ def handle_message(client: TelegramClient, message: dict, allowed_user_id: int) 
             event_id = int(text.split(None, 1)[1])
             with session() as conn:
                 reject_event(conn, event_id)
+            _trace(run_id, "ingestion", "reject_record", "PASS", "user_cancelled",
+                   details={"record_id": event_id})
             client.send(chat['id'], f"Registro {event_id} cancelado. Nenhum dado fitness foi gravado.")
         except (ValueError, TypeError) as exc:
+            _trace(run_id, "ingestion", "reject_record", "BLOCKED", "rejection_not_pending",
+                   details={"exception_type": type(exc).__name__})
             client.send(chat['id'], str(exc))
         return
     if text.startswith('/perguntar '):
         question = text.split(None, 1)[1].strip()
         if not question:
+            _trace(run_id, "local_llm", "answer_question", "BLOCKED", "empty_question")
             client.send(chat['id'], 'Informe a pergunta depois de /perguntar.')
             return
+        started = time.monotonic()
         try:
             answer = ask_local_model(question, _context_summary())
+            _trace(run_id, "local_llm", "answer_question", "PASS", "loopback_model_response",
+                   duration_ms=int((time.monotonic() - started) * 1000),
+                   details={"output_chars": len(answer)})
             client.send(chat['id'], answer)
         except RuntimeError as exc:
+            _trace(run_id, "local_llm", "answer_question", "BLOCKED", "local_model_unavailable_or_limit",
+                   duration_ms=int((time.monotonic() - started) * 1000),
+                   details={"exception_type": type(exc).__name__})
             client.send(chat['id'], str(exc) + '\nNenhum provedor remoto sera chamado automaticamente.')
         return
     if text == '/status':
         with session() as conn:
             pending = conn.execute("SELECT COUNT(*) FROM integration_events WHERE status='pending'").fetchone()[0]
             count = conn.execute("SELECT COUNT(*) FROM integration_events WHERE source='telegram'").fetchone()[0]
+        _trace(run_id, "telegram", "status_response", "PASS", "status_command",
+               details={"result_count": int(pending)})
         client.send(chat['id'], f"Gateway ativo. Mensagens recebidas: {count}. Registros aguardando confirmacao: {pending}. Banco: {DB_PATH}")
         return
 
@@ -248,14 +313,22 @@ def handle_message(client: TelegramClient, message: dict, allowed_user_id: int) 
     if payload is None:
         with session() as conn:
             event_id, _ = create_inbound_event(conn, source='telegram', external_event_id=str(message.get('message_id')), sender_id=str(sender['id']), chat_id=str(chat['id']), message_text=text, payload=None)
+        _trace(run_id, "ingestion", "parse_text", "BLOCKED", "unsupported_text_payload",
+               details={"message_kind": "text", "message_chars": len(text), "record_id": event_id})
         client.send(chat['id'], f"Nao consegui classificar essa mensagem com seguranca. Nada foi registrado. Use /ajuda. Referencia local: {event_id}.")
         return
 
     with session() as conn:
         event_id, inserted = create_inbound_event(conn, source='telegram', external_event_id=str(message.get('message_id')), sender_id=str(sender['id']), chat_id=str(chat['id']), message_text=text, payload=payload)
+    _trace(run_id, "ingestion", "parse_text", "PASS", "supported_text_payload",
+           details={"payload_type": payload.get("type"), "message_chars": len(text), "record_id": event_id})
     if not inserted:
+        _trace(run_id, "ingestion", "deduplicate_text", "SKIPPED", "duplicate_external_event",
+               details={"record_id": event_id, "duplicate": True})
         client.send(chat['id'], f"Essa mensagem ja foi recebida (registro {event_id}); nao dupliquei a gravacao. Se estiver pendente, confirme com /confirmar {event_id} ou descarte com /cancelar {event_id}.")
         return
+    _trace(run_id, "ingestion", "await_confirmation", "PASS", "explicit_confirmation_required",
+           details={"record_id": event_id, "candidate_type": payload.get("type")})
     client.send(chat['id'], f"Identifiquei:\n{_format_candidate(payload)}\n\nConfirma o registro? Envie /confirmar {event_id}. Para descartar: /cancelar {event_id}.")
 
 
@@ -268,11 +341,15 @@ def process_updates(client: TelegramClient, updates: list[dict], allowed_user_id
     for update in updates:
         update_id = int(update['update_id'])
         message = update.get('message')
+        run_id = new_run_id("tg")
         try:
             if message:
-                handle_message(client, message, allowed_user_id)
+                # Pass an internal correlation ID without mutating the Telegram payload.
+                handle_message(client, {**message, "_fm_trace_run_id": run_id}, allowed_user_id)
         except Exception as exc:
             # Do not log message contents, tokens, or health payloads.
+            _trace(run_id, "telegram", "process_update", "FAIL", "handler_exception",
+                   details={"exception_type": type(exc).__name__})
             print(f"Telegram update {update_id} failed: {type(exc).__name__}", file=sys.stderr)
             sender = (message or {}).get('from') or {}
             chat = (message or {}).get('chat') or {}
@@ -314,12 +391,14 @@ def main() -> int:
     with session() as conn:
         offset = get_offset(conn, 'telegram_update_offset')
     print('Fitness Manager Telegram Gateway iniciado. Ctrl+C para encerrar.')
+    retry_delay = 5
     while True:
         try:
-            polling_args = {'timeout': 25, 'allowed_updates': ['message']}
+            polling_args = {'timeout': 25, 'limit': 50, 'allowed_updates': ['message']}
             if offset is not None:
                 polling_args['offset'] = offset
             updates = client.call('getUpdates', polling_args, timeout=40)
+            retry_delay = 5
             offset = process_updates(client, updates, allowed_user_id, offset)
         except KeyboardInterrupt:
             print('\nGateway encerrado.')
@@ -327,7 +406,8 @@ def main() -> int:
         except Exception as exc:
             # Never print token-bearing URLs or message bodies.
             print(f"Gateway error: {type(exc).__name__}: {exc}", file=sys.stderr)
-            time.sleep(5)
+            time.sleep(retry_delay)
+            retry_delay = min(retry_delay * 2, 30)
 
 
 if __name__ == '__main__':

@@ -3,6 +3,8 @@
 from datetime import date
 import sqlite3
 
+from .contracts import validate_workout_entry
+
 
 def create_workout(conn: sqlite3.Connection, session_name, *, performed_at=None,
                    duration_min=None, rpe=None, notes=None):
@@ -15,6 +17,7 @@ def create_workout(conn: sqlite3.Connection, session_name, *, performed_at=None,
 
 def add_workout_entry(conn: sqlite3.Connection, session_id, exercise, sets, reps, *,
                       load_kg=None, rir=None, substitution_for=None, notes=None):
+    validate_workout_entry(exercise, sets, reps, load_kg=load_kg, rir=rir)
     row = conn.execute(
         """INSERT INTO workout_entries(session_id,exercise,sets,reps,load_kg,rir,substitution_for,notes)
            VALUES(?,?,?,?,?,?,?,?)""",
