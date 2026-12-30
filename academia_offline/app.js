@@ -1,4 +1,4 @@
-/* global VIDEOS, suggestTraining, DEFAULT_EXERCISES, GymError, LIMITS, addExercise, exportDocument, exportable, formatClock,
+/* global evolution, VIDEOS, suggestTraining, DEFAULT_EXERCISES, GymError, LIMITS, addExercise, exportDocument, exportable, formatClock,
    cloud, needsSync, parseSet, pendingExport, previousSets, repeatLast */
 
 const field = (id) => document.getElementById(id);
@@ -176,6 +176,7 @@ function entryLine(workout, entry, index) {
 function render(workouts) {
     workouts.sort((first, second) => second.createdAt.localeCompare(first.createdAt));
     shown = workouts;
+    evolution.render(workouts, localDate(new Date()), describe);
     const workout = workouts.find((item) => item.id === activeId) || workouts[0];
     const pending = pendingExport(workouts);
     field("backup").hidden = !pending;
@@ -429,13 +430,16 @@ async function exportWorkouts(id) {
 field("export").onclick = () => run(() => exportWorkouts());
 field("export-one").onclick = () => run(() => exportWorkouts(activeId));
 let syncing = false;
+let downloaded = false;
 
 function showSync(message) {
     const session = cloud.session();
     const pending = shown.filter(needsSync).length;
     field("sync-form").hidden = Boolean(session);
+    field("sync").classList.toggle("first", !session);
+    field("sync-title").textContent = session ? "Sincronização" : "Entrar";
     field("sync-signed").hidden = !session;
-    field("sync-status").textContent = message || (!session ? "Entre para enviar os treinos concluídos." :
+    field("sync-status").textContent = message || (!session ? "Entre uma vez só. Você continua conectado neste aparelho, e seus treinos são sincronizados sozinhos." :
         pending ? `${pending} treino(s) aguardando envio.` : `Tudo sincronizado com a conta ${session.email}.`);
 }
 
@@ -449,11 +453,12 @@ async function sync({download = false} = {}) {
             // Se o treino mudou durante o envio, continua pendente.
             record.completedAt === sent.completedAt && JSON.stringify(record.entries) === JSON.stringify(sent.entries) ?
                 {...record, syncedAt: new Date().toISOString()} : record));
-        if (download) {
+        if (download || !downloaded) {
             for (const workout of await cloud.pull()) {
                 // O que já está no aparelho vale mais que a cópia da nuvem.
                 await updateWorkout(workout.id, (record) => record || workout);
             }
+            downloaded = true;
         }
         render(await readWorkouts());
     } catch (error) {
@@ -466,9 +471,19 @@ async function sync({download = false} = {}) {
 
 function autoSync() {
     if (!cloud.configured || syncing) return;
-    if (navigator.onLine && shown.some(needsSync) && cloud.session()) sync();
+    if (navigator.onLine && (!downloaded || shown.some(needsSync)) && cloud.session()) sync();
     else showSync();
 }
+
+function openTab(name) {
+    for (const tab of ["training", "evolution"]) {
+        field(`${tab}-tab`).setAttribute("aria-pressed", String(tab === name));
+        field(tab).hidden = tab !== name;
+    }
+    window.scrollTo(0, 0);
+}
+field("training-tab").onclick = () => openTab("training");
+field("evolution-tab").onclick = () => openTab("evolution");
 
 field("sync").hidden = !cloud.configured;
 field("sync-form").onsubmit = async (event) => {
@@ -489,6 +504,7 @@ field("sync-now").onclick = () => sync({download: true});
 field("sync-out").onclick = async () => {
     if (!window.confirm("Sair da conta? Os treinos continuam neste aparelho.")) return;
     await cloud.signOut();
+    downloaded = false;
     showSync();
 };
 window.addEventListener("online", autoSync);

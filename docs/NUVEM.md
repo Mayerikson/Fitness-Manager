@@ -1,6 +1,6 @@
 # Ver os treinos em qualquer lugar
 
-O celular registra o treino, com ou sem internet. Quando há conexão, ele envia os treinos concluídos ao seu banco privado. O painel online lê esse banco depois do login.
+O celular registra o treino, com ou sem internet. Quando há conexão, ele envia os treinos concluídos ao seu banco privado. A aba **Evolução** do app mostra os gráficos, com o mesmo login. O painel do Streamlit é opcional e serve para ver em tela grande.
 
 Só treinos são enviados. Peso, medidas e alimentação continuam no PC.
 
@@ -28,10 +28,10 @@ A chave publicável pode aparecer no site. **Nunca** use nem compartilhe a chave
    ```
 
 2. Salve na `main` e espere a publicação terminar em **Actions**.
-3. No celular, com internet, abra o app, feche e abra de novo. A seção **Sincronização** aparece no fim da tela.
-4. Entre com o e-mail e a senha do passo 1.3. Os treinos concluídos são enviados na hora.
+3. No celular, com internet, abra o app, feche e abra de novo. O login aparece no topo da tela.
+4. Entre com o e-mail e a senha do passo 1.3. Você entra uma vez só: o app continua conectado e sincroniza sozinho.
 
-## 3. Publicar o painel (Streamlit)
+## 3. Publicar o painel (Streamlit, opcional)
 
 1. Entre em https://share.streamlit.io com sua conta do GitHub e crie um app a partir deste repositório.
 2. Branch: `main`. Arquivo principal: `streamlit_nuvem/app.py`.

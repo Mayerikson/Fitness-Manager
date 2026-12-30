@@ -104,6 +104,36 @@ function suggestTraining(workouts, {exercise, status, goal, pain, today}) {
                 `${top} repetições e 3 ou mais em reserva (RIR) em todas as séries.`};
 }
 
+function exercisesByUse(workouts) {
+    const counts = new Map();
+    for (const workout of workouts) {
+        for (const name of new Set(workout.entries.map((entry) => entry.exercise))) counts.set(name, (counts.get(name) || 0) + 1);
+    }
+    return [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b, "pt-BR"));
+}
+
+// Maior carga do exercício em cada dia, com as séries que a explicam.
+function loadHistory(workouts, exercise, describe) {
+    const days = new Map();
+    for (const {date, entries} of workouts) {
+        const matching = entries.filter((entry) => entry.exercise === exercise);
+        if (matching.length) days.set(date, [...(days.get(date) || []), ...matching]);
+    }
+    return [...days].sort(([a], [b]) => a.localeCompare(b)).map(([date, entries]) =>
+        ({date, load: Math.max(...entries.map((entry) => entry.loadKg)), sets: entries.map(describe).join(", ")}));
+}
+
+// Treinos por semana, de segunda a domingo, incluindo semanas sem treino.
+function weeklyCounts(workouts, today, weeks = 8) {
+    const monday = (date) => {
+        const day = new Date(`${date}T00:00:00Z`);
+        return day.getTime() - (day.getUTCDay() + 6) % 7 * 86400000;
+    };
+    const starts = Array.from({length: weeks}, (_, index) => monday(today) - (weeks - 1 - index) * 7 * 86400000);
+    return starts.map((start) => ({week: new Date(start).toISOString().slice(0, 10),
+        count: workouts.filter((item) => monday(item.date) === start).length}));
+}
+
 const needsSync = (workout) => Boolean(workout.completedAt && !workout.syncedAt);
 
 const toCloud = ({id, date, createdAt, completedAt, entries}) =>
@@ -133,5 +163,5 @@ function formatClock(milliseconds) {
 if (typeof module !== "undefined") {
     module.exports = {LIMITS, VIDEOS, DEFAULT_EXERCISES, suggestTraining, GymError, parseSet, addExercise, previousSets,
         repeatLast, exportable, pendingExport, exportDocument, formatClock,
-        needsSync, toCloud, fromCloud, isPublicKey};
+        needsSync, exercisesByUse, loadHistory, weeklyCounts, toCloud, fromCloud, isPublicKey};
 }

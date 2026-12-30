@@ -1,6 +1,6 @@
 const cachePrefix = `fitness-manager-academia:${self.registration.scope}:`;
-const cacheName = `${cachePrefix}v5`;
-const shell = ["./index.html", "./core.js", "./config.js", "./sync.js", "./app.js", "./style.css", "./manifest.webmanifest",
+const cacheName = `${cachePrefix}v6`;
+const shell = ["./index.html", "./core.js", "./config.js", "./sync.js", "./evolution.js", "./app.js", "./style.css", "./manifest.webmanifest",
     "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
