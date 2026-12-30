@@ -33,11 +33,19 @@ def is_public_key(key: str) -> bool:
 class Cloud:
     """Uma sessão autenticada. Usa a chave pública e o token do usuário; o banco aplica as permissões."""
 
-    def __init__(self, url: str, key: str, email: str, password: str):
+    def __init__(self, url: str, key: str, email: str = "", password: str = "", *, refresh: str = ""):
         if not is_public_key(key):
             raise CloudError("A chave configurada é secreta. Use a chave publicável do Supabase.")
         self.url, self.key, self.email = url.rstrip("/"), key, email
-        self._authenticate("password", {"email": email, "password": password}, "E-mail ou senha incorretos.")
+        if refresh:
+            self._refresh = refresh
+            self._renew()
+        else:
+            self._authenticate("password", {"email": email, "password": password}, "E-mail ou senha incorretos.")
+
+    @property
+    def refresh_token(self) -> str:
+        return self._refresh
 
     def _send(self, method: str, path: str, **options):
         try:
@@ -57,24 +65,57 @@ class Cloud:
         data = response.json()
         self._access, self._refresh = data["access_token"], data["refresh_token"]
         self._expires = time.time() + data["expires_in"]
+        self.email = (data.get("user") or {}).get("email") or self.email
 
-    def workouts(self) -> list[dict]:
+    def _renew(self) -> None:
+        self._authenticate("refresh_token", {"refresh_token": self._refresh}, "Sua sessão expirou. Entre de novo.")
+
+    def _table(self, method: str, name: str, *, headers: dict | None = None, **options):
+        if time.time() > self._expires - 60:
+            self._renew()
+        for attempt in range(2):
+            response = self._send(method, f"/rest/v1/{name}", headers={
+                "apikey": self.key, "Authorization": f"Bearer {self._access}", **(headers or {})}, **options)
+            if response.status_code != 401 or attempt:
+                break
+            self._renew()
+        if not response.ok:
+            raise CloudError(f"O banco recusou a operação (código {response.status_code}). Confira supabase/schema.sql.")
+        return response
+
+    def _rows(self, name: str, columns: str, order: str) -> list[dict]:
         rows: list[dict] = []
         while True:
-            if time.time() > self._expires - 60:
-                self._authenticate("refresh_token", {"refresh_token": self._refresh}, "Sua sessão expirou. Entre de novo.")
-            response = self._send(
-                "GET", "/rest/v1/workouts",
-                params={"select": "id,date,completed_at,entries", "order": "date.desc,id", "limit": PAGE, "offset": len(rows)},
-                headers={"apikey": self.key, "Authorization": f"Bearer {self._access}"})
-            if response.status_code == 401:
-                raise SignedOut("Sua sessão expirou. Entre de novo.")
-            if not response.ok:
-                raise CloudError(f"O banco recusou a leitura (código {response.status_code}). Confira supabase/schema.sql.")
-            page = response.json()
+            page = self._table("GET", name, params={
+                "select": columns, "order": order, "limit": PAGE, "offset": len(rows)}).json()
             rows += page
             if len(page) < PAGE:
                 return rows
+
+    def _save(self, name: str, key: str, row: dict) -> None:
+        self._table("POST", name, params={"on_conflict": f"user_id,{key}"}, json=row,
+                    headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+
+    def workouts(self) -> list[dict]:
+        return self._rows("workouts", "id,date,started_at,completed_at,entries,plan_day", "date.desc,started_at.desc")
+
+    def checkins(self) -> list[dict]:
+        return self._rows("checkins", "date,feeling,sleep_hours,weight_kg,pain,note", "date.desc")
+
+    def plans(self) -> list[dict]:
+        return self._rows("plans", "id,name,items,used_at", "used_at.desc")
+
+    def save_workout(self, row: dict) -> None:
+        self._save("workouts", "id", row)
+
+    def delete_workout(self, workout_id: str) -> None:
+        self._table("DELETE", "workouts", params={"id": f"eq.{workout_id}"})
+
+    def save_checkin(self, row: dict) -> None:
+        self._save("checkins", "date", row)
+
+    def save_plan(self, row: dict) -> None:
+        self._save("plans", "id", row)
 
     def sign_out(self) -> None:
         try:
@@ -82,6 +123,45 @@ class Cloud:
                        headers={"apikey": self.key, "Authorization": f"Bearer {self._access}"})
         except CloudError:
             pass  # a sessão local é descartada de qualquer forma
+
+
+class Demo:
+    """Mesmas operações, em memória e com dados fictícios."""
+    email = "demonstração"
+    refresh_token = ""
+
+    def __init__(self, today: date):
+        from coach import TEMPLATES
+        self._workouts = demo_workouts(today)
+        self._checkins = [{"date": (today - timedelta(days=n)).isoformat(), "feeling": (4, 3, 5, 4, 2, 3)[n % 6],
+                           "sleep_hours": (7.5, 6, 8)[n % 3], "weight_kg": round(80 + n * 0.05 + (n % 3) * 0.2, 1),
+                           "pain": False, "note": None} for n in range(1, 40, 2)]
+        name = next(iter(TEMPLATES))
+        self._plans = [{"id": "demo", "name": name, "items": TEMPLATES[name], "used_at": today.isoformat()}]
+
+    def workouts(self):
+        return sorted(self._workouts, key=lambda row: (row["date"], row["started_at"]), reverse=True)
+
+    def checkins(self):
+        return sorted(self._checkins, key=lambda row: row["date"], reverse=True)
+
+    def plans(self):
+        return sorted(self._plans, key=lambda row: row["used_at"], reverse=True)
+
+    def save_workout(self, row):
+        self._workouts = [w for w in self._workouts if w["id"] != row["id"]] + [row]
+
+    def delete_workout(self, workout_id):
+        self._workouts = [w for w in self._workouts if w["id"] != workout_id]
+
+    def save_checkin(self, row):
+        self._checkins = [c for c in self._checkins if c["date"] != row["date"]] + [row]
+
+    def save_plan(self, row):
+        self._plans = [p for p in self._plans if p["id"] != row["id"]] + [row]
+
+    def sign_out(self):
+        pass
 
 
 def exercises(workouts: list[dict]) -> list[str]:
@@ -140,7 +220,7 @@ def demo_workouts(today: date) -> list[dict]:
         plan = [("Supino reto com barra", 30 + step), ("Remada curvada com barra, pegada pronada", 25 + step)] \
             if number % 2 else [("Agachamento livre", 40 + step * 2)]
         result.append({"id": f"00000000-0000-4000-8000-{number:012d}", "date": day.isoformat(),
-                       "completed_at": f"{day}T22:00:00+00:00",
+                       "started_at": f"{day}T21:00:00+00:00", "completed_at": f"{day}T22:00:00+00:00", "plan_day": None,
                        "entries": [{"exercise": name, "reps": 12 - part, "loadKg": load, "rir": 3 - part}
                                    for name, load in plan for part in range(3)]})
     return result[::-1]

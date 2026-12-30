@@ -39,8 +39,8 @@ Execution telemetry stores correlation IDs, stage/action names, status codes, re
 
 ## Optional cloud sync
 
-- Only completed workouts are sent. Weight, measurements, nutrition, and symptoms never leave the PC through this path.
+- Workouts, plans, and the daily log typed in the Streamlit app (feeling, weight, sleep, pain, note) are stored in Supabase. The PC's SQLite records are not sent.
 - The phone and the online panel use the publishable key plus the signed-in user's token. Row Level Security in `supabase/schema.sql` is what isolates accounts; the client code is not a security boundary.
 - The secret key is refused by both clients and by `scripts/audit_release.py`. New sign-ups must be disabled in the Supabase project.
 - The phone keeps the session in `localStorage`. Every GitHub Pages site under the same `usuario.github.io` shares that origin, so do not publish untrusted scripts there. The password itself is not stored.
-- The panel receives the password on the Streamlit server to sign in, and keeps only the session tokens in memory.
+- The panel receives the password on the Streamlit server to sign in, and keeps only the session tokens in memory. With "Continuar conectado", the refresh token is also stored in a `SameSite=Strict` cookie readable by scripts of that app's own address; signing out revokes the session and clears it.

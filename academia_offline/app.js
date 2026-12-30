@@ -455,8 +455,9 @@ async function sync({download = false} = {}) {
                 {...record, syncedAt: new Date().toISOString()} : record));
         if (download || !downloaded) {
             for (const workout of await cloud.pull()) {
-                // O que já está no aparelho vale mais que a cópia da nuvem.
-                await updateWorkout(workout.id, (record) => record || workout);
+                    // Só o que ainda não foi enviado daqui vale mais que a nuvem.
+                await updateWorkout(workout.id, (record) =>
+                    record && !(record.completedAt && record.syncedAt) ? record : workout);
             }
             downloaded = true;
         }
