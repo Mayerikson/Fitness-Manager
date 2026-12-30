@@ -129,6 +129,42 @@ class CoachTests(unittest.TestCase):
         self.assertIn("estável", read(rows(88, 88.5), TODAY))
         self.assertIsNone(read(rows(88, 90, days=5), TODAY))
 
+    def test_the_day_adapts_to_how_the_person_is(self):
+        c = self.coach
+        items = c.TEMPLATES["Superior e inferior · 4 dias"]
+        def day(name="Inferior 1", **checkin):
+            return c.adapt_day(items, name, {"feeling": 4, "sleep_hours": None, "pain_areas": []} | checkin)
+        self.assertEqual((day()["title"], len(day()["items"])), ("Treino completo", 4))
+        self.assertEqual(day(feeling=2)["title"], "Treino mais leve")
+        self.assertEqual(day(sleep_hours=4.5)["title"], "Treino mais leve")
+        self.assertEqual((day(feeling=1)["title"], len(day(feeling=1)["items"])), ("Treino curto ou descanso", 3))
+        knee = day(pain_areas=["Joelho"])
+        self.assertEqual((knee["title"], knee["skipped"]), ("Treino adaptado", ["Agachamento livre", "Cadeira extensora"]))
+        self.assertEqual(day("Superior 1", pain_areas=["Joelho"])["title"], "Treino completo")
+        self.assertEqual(day(pain_areas=["Joelho", "Lombar", "Tornozelo ou pé"])["title"], "Melhor outro treino")
+        self.assertEqual((day(alert=True)["title"], day(alert=True)["items"]), ("Hoje não treine", []))
+        self.assertIn("192", day(alert=True)["text"])
+
+    def test_pain_changes_the_day_only_when_it_matters(self):
+        c = self.coach
+        items = c.TEMPLATES["Superior e inferior · 4 dias"]
+        pick = lambda areas: c.best_day(items, "Inferior 1", {"pain_areas": areas})  # noqa: E731
+        self.assertEqual(pick([]), "Inferior 1")
+        self.assertEqual(pick(["Joelho"]), "Superior 2")
+        self.assertEqual(pick(["Ombro"]), "Inferior 1")
+
+    def test_library_is_used_by_exact_name_and_equivalent(self):
+        c = self.coach
+        library = [{"name": "Leg Press", "muscle": "Coxas", "url": "https://youtu.be/aaaaaaaaaaa"},
+                   {"name": "Hand Grip", "muscle": "Antebraço", "url": "https://youtu.be/bbbbbbbbbbb"}]
+        self.assertEqual(c.video("Leg press", library), (library[0]["url"], True))
+        self.assertEqual(c.video("Hand Grip", library), (library[1]["url"], True))
+        self.assertFalse(c.video("Remada máquina", library)[1])
+        self.assertTrue(c.hurts("Hand Grip", {"pain_areas": ["Cotovelo ou punho"]}, library))
+        self.assertLessEqual(set(c.VIDEO_NAMES), set(c.CATALOG))
+        groups = set(c.GROUPS)
+        self.assertTrue(all(areas & groups for areas in c.PAIN_AREAS.values()))
+
     def test_ai_summary_has_only_the_last_four_weeks(self):
         text = self.coach.ai_summary(self.workouts(1, 40), [], None, TODAY)
         self.assertEqual(len(json.loads(text.rsplit("\n\n", 1)[1])["treinos"]), 1)

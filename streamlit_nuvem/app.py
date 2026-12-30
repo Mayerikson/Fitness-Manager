@@ -14,13 +14,17 @@ from coach import (
     EXPERIENCE,
     FEELINGS,
     GOALS,
+    PAIN_AREAS,
     TEMPLATES,
+    adapt_day,
     advise,
     ai_summary,
     alternatives,
+    best_day,
     body_fat,
     clean_plan,
     days,
+    hurts,
     measures_reading,
     next_day,
     personalize,
@@ -32,6 +36,10 @@ from coach import (
 OFFLINE_APP = "https://mayerikson.github.io/Fitness-Manager/"
 COLOR = "#168a5a"
 COOKIE = "fitness_manager_sessao"
+QUICK = {"Estou bem": 4, "Normal": 3, "Dormi mal": 2, "Cansado": 2, "Exausto": 1, "Com dor": None}
+EMPTY_DAY = {"sleep_hours": None, "weight_kg": None, "pain": False, "pain_areas": [], "alert": False, "note": None,
+             "waist_cm": None, "neck_cm": None, "hip_cm": None}
+NOT_EXERCISES = ("Técnicas avançadas", "Alongamentos")
 
 
 # ---------- login lembrado ----------
@@ -116,7 +124,7 @@ def load():
     if "data" not in st.session_state:
         store = st.session_state.store
         st.session_state.data = {"workouts": store.workouts(), "checkins": store.checkins(), "plans": store.plans(),
-                                 "profile": store.profile()}
+                                 "profile": store.profile(), "videos": store.videos()}
     return st.session_state.data
 
 
@@ -197,15 +205,32 @@ def training(data, day):
     current = next((w for w in data["workouts"] if w["date"] == day.isoformat()), None)
     checkin = next((c for c in data["checkins"] if c["date"] == day.isoformat()), None)
     if not checkin:
-        st.info("Conte como você está hoje na aba **Meu dia**. A dica de treino leva isso em conta.")
+        quick = st.pills("Como você está hoje?", list(QUICK), key=f"quick-{day}")
+        if quick == "Com dor":
+            st.info("Marque onde dói na aba **Meu dia**. Eu tiro do treino o que costuma exigir essa região.")
+        elif quick:
+            st.session_state.store.save_checkin(EMPTY_DAY | {"date": day.isoformat(), "feeling": QUICK[quick],
+                                                             "note": "Dormi mal" if quick == "Dormi mal" else None})
+            done("Anotado. O treino de hoje já foi ajustado.")
     if not plan:
         st.warning("Escolha uma ficha na aba **Ficha** para ver o treino do dia. Se preferir, registre exercícios avulsos abaixo.")
     entries = current["entries"] if current else []
 
     options = [*days(plan["items"]), "Avulso"] if plan else ["Avulso"]
     suggested = next_day(plan["items"], data["workouts"], day) if plan else "Avulso"
-    chosen = st.segmented_control("Treino de hoje", options, default=suggested, key=f"day-{day}-{plan['used_at'] if plan else ''}", required=True)
-    items = [item for item in plan["items"] if item["day"] == chosen] if plan else []
+    if plan and not entries:
+        original, suggested = suggested, best_day(plan["items"], suggested, checkin, data["videos"])
+        if suggested != original:
+            st.info(f"Hoje sugiro o treino **{suggested}** em vez do **{original}**, por causa da dor que você marcou.")
+    chosen = st.segmented_control("Treino de hoje", options, default=suggested, key=f"day-{day}-{plan['used_at'] if plan else ''}-{suggested}", required=True)
+    today_plan = adapt_day(plan["items"] if plan else [], chosen, checkin, data["videos"])
+    items = today_plan["items"]
+    if today_plan["title"] and (chosen != "Avulso" or (checkin or {}).get("alert")):
+        box = st.error if checkin.get("alert") else st.success if today_plan["title"] == "Treino completo" else st.warning
+        box(f"**{today_plan['title']}.** {today_plan['text']}")
+        if not items:
+            show_entries(current, entries)
+            return
 
     counts = {}
     for entry in entries:
@@ -222,7 +247,7 @@ def training(data, day):
             "Exercício", names, index=names.index(pending), key=f"exercise-{chosen}-{pending}",
             format_func=lambda name: f"{name} ({counts.get(name, 0)}/{targets[name]})")
         item = next(i for i in items if i["exercise"] == exercise)
-        others = alternatives(exercise)
+        others = [name for name in alternatives(exercise) if not hurts(name, checkin, data["videos"])]
         if others:
             swap = st.selectbox("Aparelho ocupado? Troque só por hoje", [exercise, *others], key=f"swap-{exercise}",
                                 format_func=lambda name: "Não trocar" if name == exercise else name)
@@ -231,7 +256,7 @@ def training(data, day):
                 item = item | {"exercise": swap}
     else:
         used = exercises(data["workouts"])
-        exercise = st.selectbox("Exercício", [*used, *(name for name in CATALOG if name not in used)], index=None,
+        exercise = st.selectbox("Exercício", list(dict.fromkeys([*used, *CATALOG, *(v["name"] for v in data["videos"] if v["muscle"] not in NOT_EXERCISES)])), index=None,
                                 placeholder="Escolha ou digite um novo", accept_new_options=True)
         if not exercise or not exercise.strip():
             show_entries(current, entries)
@@ -243,8 +268,11 @@ def training(data, day):
     with st.container(border=True):
         st.markdown(f"**{tip['title']}** · {tip['sets']} séries de {tip['reps']}")
         st.write(tip["text"])
-        link, chosen_video = video(exercise)
-        st.link_button("Ver vídeo da execução" if chosen_video else "Buscar vídeo no YouTube", link)
+        link, chosen_video = video(exercise, data["videos"])
+        if not chosen_video:
+            st.link_button("Buscar vídeo no YouTube", link)
+        elif st.toggle("Ver vídeo da execução", key=f"video-{exercise}"):
+            st.video(link)
         st.caption("Sugestão geral baseada nos seus registros. Não substitui um profissional.")
 
     last = next((e for e in reversed(entries) if e["exercise"] == exercise), None)
@@ -307,11 +335,16 @@ def my_day(data, day):
             hip = _number(saved, "hip_cm")
             if (data["profile"] or {}).get("sex") == "female":
                 hip = st.number_input("Quadril (cm)", 50.0, 250.0, hip, 0.5, placeholder="Opcional")
-        pain = st.checkbox("Estou com dor ou algum sintoma", value=bool(saved and saved["pain"]))
-        note = st.text_input("Observação", value=(saved or {}).get("note") or "", max_chars=500, placeholder="Opcional")
+        areas = st.pills("Onde dói hoje? Deixe vazio se nada dói", list(PAIN_AREAS), selection_mode="multi",
+                         default=[a for a in (saved or {}).get("pain_areas") or [] if a in PAIN_AREAS])
+        other = st.checkbox("Dor em outro lugar ou outro sintoma",
+                            value=bool(saved and saved["pain"] and not saved.get("pain_areas")))
+        alert = st.checkbox("Dor no peito, falta de ar, desmaio ou tontura forte", value=bool(saved and saved.get("alert")))
+        note = st.text_input("Quer contar mais alguma coisa?", value=(saved or {}).get("note") or "", max_chars=500, placeholder="Opcional")
         if st.form_submit_button("Salvar meu dia", type="primary", width="stretch"):
             st.session_state.store.save_checkin({
-                "date": day.isoformat(), "feeling": feeling, "weight_kg": weight, "sleep_hours": sleep, "pain": pain,
+                "date": day.isoformat(), "feeling": feeling, "weight_kg": weight, "sleep_hours": sleep,
+                "pain": bool(areas or other or alert), "pain_areas": list(areas), "alert": alert,
                 "waist_cm": waist, "neck_cm": neck, "hip_cm": hip, "note": note.strip() or None})
             done("Seu dia foi salvo.")
 
@@ -394,6 +427,28 @@ def progress(data, day, demo):
     if workouts and not demo:
         st.download_button("Baixar treinos para o PC", export_document(workouts[:500]),
                            f"treinos-academia-{day}.json", "application/json")
+
+
+# ---------- vídeos ----------
+
+def video_page(data):
+    if not data["videos"]:
+        st.info("Sua biblioteca de vídeos está vazia.")
+        return
+    term = st.text_input("Procurar", placeholder="Exemplo: rosca, agachamento, alongamento").strip().casefold()
+    muscles = list(dict.fromkeys(v["muscle"] for v in data["videos"]))
+    if term:
+        rows = [v for v in data["videos"] if term in v["name"].casefold() or term in v["muscle"].casefold()]
+    else:
+        muscle = st.selectbox("Grupo", muscles)
+        rows = [v for v in data["videos"] if v["muscle"] == muscle]
+    if not rows:
+        st.caption("Nenhum vídeo com esse nome.")
+        return
+    chosen = st.selectbox(f"Vídeo ({len(rows)})", rows, index=None, placeholder="Escolha para assistir",
+                          format_func=lambda v: v["name"])
+    if chosen:  # só carrega o YouTube quando a pessoa pede
+        st.video(chosen["url"])
 
 
 # ---------- ficha ----------
@@ -489,7 +544,7 @@ try:
     if not data["plans"]:
         welcome(data)
         st.stop()
-    tabs = st.tabs(["Treino", "Meu dia", "Evolução", "Ficha"])
+    tabs = st.tabs(["Treino", "Meu dia", "Evolução", "Ficha", "Vídeos"])
     with tabs[0]:
         training(data, day)
     with tabs[1]:
@@ -498,6 +553,8 @@ try:
         progress(data, day, demo)
     with tabs[3]:
         plan_page(data, day)
+    with tabs[4]:
+        video_page(data)
 except SignedOut as exc:
     forget(str(exc))
     st.rerun()

@@ -24,7 +24,7 @@ Registro pessoal de musculação, alimentação, medidas e corrida, em portuguê
 
 Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios e materiais do curso privado. Exemplos e testes usam só dados fictícios.
 
-## Verificação da 5.1.0-beta.15 (30/12/2026)
+## Verificação da 5.1.0-beta.16 (30/12/2026)
 
 | Status | Item | Evidência |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios
 
 ## Próxima ação
 
-Seguir `docs/NUVEM.md`, abrir o app no celular e usá-lo em treinos reais por 3 a 4 semanas antes de criar funcionalidades. Escolher a licença (`LICENSE-STATUS.md`).
+Seguir `docs/NUVEM.md`, abrir o app no celular e usá-lo em treinos reais por 3 a 4 semanas antes de criar funcionalidades. A biblioteca de vídeos é importada direto na tabela `videos`; a lista de terceiros não vai para o Git. Escolher a licença (`LICENSE-STATUS.md`).
 
 ## Ao concluir uma mudança
 

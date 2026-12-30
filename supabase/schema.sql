@@ -91,3 +91,23 @@ alter table public.checkins add column if not exists waist_cm numeric(4,1) check
 alter table public.checkins add column if not exists neck_cm numeric(4,1) check (neck_cm between 20 and 80);
 alter table public.checkins add column if not exists hip_cm numeric(4,1) check (hip_cm between 50 and 250);
 alter table public.plans add column if not exists started_at timestamptz;
+
+-- Onde dói hoje e a biblioteca pessoal de vídeos (cada conta guarda a sua).
+alter table public.checkins add column if not exists pain_areas text[] check (cardinality(pain_areas) <= 10);
+alter table public.checkins add column if not exists alert boolean not null default false;
+
+create table if not exists public.videos (
+    user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+    name text not null check (length(name) between 1 and 100),
+    muscle text not null check (length(muscle) between 1 and 40),
+    url text not null check (url ~ '^https://youtu\.be/[A-Za-z0-9_-]{11}$'),
+    primary key (user_id, name)
+);
+alter table public.videos enable row level security;
+revoke all on public.videos from anon, authenticated;
+grant select, insert, update, delete on public.videos to authenticated;
+drop policy if exists "dono acessa os proprios videos" on public.videos;
+create policy "dono acessa os proprios videos" on public.videos
+    for all to authenticated
+    using ((select auth.uid()) = user_id)
+    with check ((select auth.uid()) = user_id);

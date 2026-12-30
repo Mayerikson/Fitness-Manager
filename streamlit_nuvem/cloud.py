@@ -100,7 +100,7 @@ class Cloud:
         return self._rows("workouts", "id,date,started_at,completed_at,entries,plan_day", "date.desc,started_at.desc")
 
     def checkins(self) -> list[dict]:
-        return self._rows("checkins", "date,feeling,sleep_hours,weight_kg,pain,note,waist_cm,neck_cm,hip_cm", "date.desc")
+        return self._rows("checkins", "date,feeling,sleep_hours,weight_kg,pain,pain_areas,alert,note,waist_cm,neck_cm,hip_cm", "date.desc")
 
     def plans(self) -> list[dict]:
         return self._rows("plans", "id,name,items,used_at,started_at", "used_at.desc")
@@ -108,6 +108,9 @@ class Cloud:
     def profile(self) -> dict | None:
         rows = self._rows("profiles", "sex,height_cm,goal,experience,days_per_week,minutes,limitation", "user_id")
         return rows[0] if rows else None
+
+    def videos(self) -> list[dict]:
+        return self._rows("videos", "name,muscle,url", "muscle,name")
 
     def save_profile(self, row: dict) -> None:
         self._save("profiles", "", row)
@@ -161,6 +164,10 @@ class Demo:
 
     def profile(self):
         return self._profile
+
+    def videos(self):
+        from coach import VIDEOS
+        return [{"name": name, "muscle": "Exemplos", "url": url} for name, url in VIDEOS.items()]
 
     def save_profile(self, row):
         self._profile = row
