@@ -3,6 +3,6 @@
 // quem protege os treinos é o login e as regras de supabase/schema.sql.
 // NUNCA coloque aqui a chave secreta (sb_secret_... ou service_role).
 const SYNC_CONFIG = {
-    url: "",
-    key: "",
+    url: "https://tspentlocuitqttcvffg.supabase.co",
+    key: "sb_publishable_EpZpHWr313eZ-f23gzBF6Q_NmIlj7Ps",
 };
