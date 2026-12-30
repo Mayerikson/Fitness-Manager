@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.1.0-beta.13 — um app e um login no celular
+
+- Aba Evolução dentro do app: carga por exercício, treinos por semana e histórico. Funciona sem internet.
+- Um login só: a sessão fica salva no aparelho, e o app envia e recebe treinos sozinho ao abrir. A senha não é guardada.
+- O painel do Streamlit passa a ser opcional, para ver em tela grande.
+
 ## 5.1.0-beta.12 — vídeos e dicas no celular
 
 - O app offline mostra o vídeo de execução e a dica de treino, que antes só existiam na tela do PC. A dica usa os treinos salvos no aparelho e funciona sem internet; o vídeo precisa de internet.

@@ -47,3 +47,22 @@ a.button { display: grid; place-items: center; min-height: 46px; padding: .55rem
 .check { display: flex; align-items: center; gap: .6rem; }
 .check input { width: 24px; min-height: 24px; }
 #welcome li { margin: .4rem 0; }
+main { display: flex; flex-direction: column; }
+nav { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-bottom: 1rem; }
+nav button { background: transparent; color: #123a2c; border-color: #9db3a5; }
+nav button[aria-pressed="true"] { background: #12231e; border-color: #12231e; color: #f9fcf3; }
+nav { order: 0; }
+#training, #evolution, #sync { order: 2; }
+.totals strong { display: block; font-size: 2rem; }
+.chart svg { display: block; width: 100%; height: auto; margin-top: .75rem; }
+.chart text { font-size: 11px; fill: #40564b; }
+.chart .grid { stroke: #dbe4dc; }
+.chart .line { fill: none; stroke: #168a5a; stroke-width: 2; stroke-linejoin: round; }
+.chart .dot { fill: #168a5a; stroke: white; stroke-width: 2; }
+.chart .bar { fill: #168a5a; }
+.chart .target { fill: transparent; cursor: pointer; }
+#evolution-history { list-style: none; margin: 0; padding: 0; }
+#evolution-history li { border-top: 1px solid #ccd8ce; padding: .7rem 0; }
+#sync.first { order: 1; margin: 0 0 1rem; }
+.chart .target:focus { outline: none; }
+.chart .target:focus-visible { stroke: #287daa; stroke-width: 2; }

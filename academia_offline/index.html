@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#12231e">
-  <title>Modo Academia Offline</title>
+  <title>Fitness Manager</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="stylesheet" href="./style.css">
   <script src="./core.js" defer></script>
   <script src="./config.js" defer></script>
   <script src="./sync.js" defer></script>
+  <script src="./evolution.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -20,6 +21,11 @@
     <p id="offline" role="status">Preparando acesso offline…</p>
   </header>
   <main>
+    <nav aria-label="Telas">
+      <button id="training-tab" type="button" aria-pressed="true">Treino</button>
+      <button id="evolution-tab" type="button" aria-pressed="false">Evolução</button>
+    </nav>
+    <div id="training">
     <div class="actions">
       <button id="new" type="button">Iniciar treino</button>
       <button id="export" class="secondary" type="button" disabled>Exportar concluídos</button>
@@ -124,6 +130,38 @@
       <button id="export-one" class="secondary" type="button" hidden>Exportar este treino</button>
       <button id="reopen" class="secondary" type="button" hidden>Corrigir treino</button>
     </section>
+    </div>
+    <div id="evolution" hidden>
+      <section id="evolution-empty">
+        <h2>Sua evolução</h2>
+        <p>Conclua o primeiro treino para ver os gráficos aqui.</p>
+      </section>
+      <div id="evolution-content" hidden>
+        <section aria-labelledby="summary-title">
+          <h2 id="summary-title">Últimos 28 dias</h2>
+          <div class="fields totals">
+            <div><strong id="total-workouts"></strong> treinos</div>
+            <div><strong id="total-sets"></strong> séries</div>
+          </div>
+        </section>
+        <section aria-labelledby="load-title">
+          <h2 id="load-title">Maior carga do dia (kg)</h2>
+          <label for="evolution-exercise">Exercício</label>
+          <select id="evolution-exercise"></select>
+          <div id="load-chart" class="chart"></div>
+          <p id="load-detail" class="help" aria-live="polite"></p>
+        </section>
+        <section aria-labelledby="weeks-title">
+          <h2 id="weeks-title">Treinos por semana</h2>
+          <div id="weeks-chart" class="chart"></div>
+          <p id="weeks-detail" class="help" aria-live="polite"></p>
+        </section>
+        <section aria-labelledby="history-title">
+          <h2 id="history-title">Últimos treinos</h2>
+          <ul id="evolution-history"></ul>
+        </section>
+      </div>
+    </div>
     <section id="sync" aria-labelledby="sync-title" hidden>
       <h2 id="sync-title">Sincronização</h2>
       <p id="sync-status" role="status"></p>
@@ -132,7 +170,7 @@
         <input id="sync-email" type="email" required autocomplete="username">
         <label for="sync-password">Senha</label>
         <input id="sync-password" type="password" required autocomplete="current-password">
-        <button id="sync-in" type="submit">Entrar e sincronizar</button>
+        <button id="sync-in" type="submit">Entrar</button>
       </form>
       <div id="sync-signed" class="actions" hidden>
         <button id="sync-now" type="button">Sincronizar agora</button>

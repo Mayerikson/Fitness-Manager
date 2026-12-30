@@ -57,10 +57,11 @@ def login():
 
 def dashboard(workouts, today, demo):
     if not demo:
-        st.link_button("Registrar treino", PHONE_APP, type="primary", width="stretch")
+        st.link_button("Abrir o app de treino", PHONE_APP, type="primary", width="stretch")
+        st.caption("No celular, use só o app: ele registra o treino e já tem a aba Evolução.")
     if not workouts:
-        st.info("Nenhum treino sincronizado ainda. Este painel só mostra a evolução. Para registrar, toque em "
-                "Registrar treino, conclua um treino e entre na mesma conta em Sincronização, no fim da tela.")
+        st.info("Nenhum treino sincronizado ainda. Este painel só mostra a evolução. Registre e conclua um "
+                "treino no app, com a mesma conta.")
         return
     recent = [w for w in workouts if w["date"] > (today - timedelta(days=28)).isoformat()]
     last = datetime.fromisoformat(max(w["date"] for w in workouts))

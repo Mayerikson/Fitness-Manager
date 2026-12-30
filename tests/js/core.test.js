@@ -87,3 +87,14 @@ test("suggestTraining segue as mesmas regras do PC", () => {
     assert.equal(tip([day("a", "2026-12-20", {rir: ""}), two[1]]), "MAINTAIN_AND_OBSERVE");
     assert.equal(tip([day("a", "2026-12-20", {load: "25"}), two[1]]), "MAINTAIN_AND_OBSERVE");
 });
+
+test("evolução: maior carga por dia e semanas sem treino", () => {
+    const done = [workout("a", "2026-12-21", [set({load: "20"}), set({load: "22,5"})]), workout("b", "2026-12-27", [set({load: "25"})]),
+        workout("c", "2026-12-28", [{exercise: "Remada", reps: 8, loadKg: 10}, set({})])];
+    assert.deepEqual(core.loadHistory(done, "Supino", (entry) => String(entry.loadKg)),
+        [{date: "2026-12-21", load: 22.5, sets: "20, 22.5"}, {date: "2026-12-27", load: 25, sets: "25"},
+            {date: "2026-12-28", load: 20, sets: "20"}]);
+    assert.deepEqual(core.weeklyCounts(done, "2026-12-30", 3).map((row) => [row.week, row.count]),
+        [["2026-12-14", 0], ["2026-12-21", 2], ["2026-12-28", 1]]);
+    assert.deepEqual(core.exercisesByUse(done), ["Supino", "Remada"]);
+});
