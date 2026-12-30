@@ -11,3 +11,7 @@ venv/
 backups/
 pre-restore/
 data/profile.json
+*.egg-info/
+build/
+dist/
+.ruff_cache/

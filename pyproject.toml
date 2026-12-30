@@ -1,0 +1,35 @@
+[project]
+name = "fitness-manager"
+description = "Registro local de treinos, medidas, alimentação e corridas"
+readme = "README.md"
+requires-python = ">=3.10"
+dynamic = ["version"]
+dependencies = []
+
+[project.optional-dependencies]
+audio = ["faster-whisper>=1.1.0,<2.0.0"]
+backup = ["cryptography>=42.0.0,<47.0.0"]
+ui = ["streamlit>=1.40,<2"]
+dev = ["ruff>=0.8,<1"]
+
+[project.scripts]
+fitness-manager = "fitness_manager.cli:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["fitness_manager"]
+
+[tool.setuptools.dynamic]
+version = {attr = "fitness_manager.__version__"}
+
+[tool.ruff]
+line-length = 140
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+ignore = ["E501"]  # há SQL e mensagens longas legíveis em uma linha
+per-file-ignores = {"ui_streamlit/app.py" = ["E402"]}
