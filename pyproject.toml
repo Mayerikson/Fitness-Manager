@@ -32,4 +32,4 @@ target-version = "py310"
 [tool.ruff.lint]
 select = ["E", "F", "W", "B"]
 ignore = ["E501"]  # há SQL e mensagens longas legíveis em uma linha
-per-file-ignores = {"ui_streamlit/app.py" = ["E402"]}
+per-file-ignores = {"ui_streamlit/app.py" = ["E402"], "streamlit_nuvem/app.py" = ["E402"]}

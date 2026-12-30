@@ -2,9 +2,36 @@
 
 import json
 import re
+import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from uuid import uuid4
 from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+
+def drop_stale_modules():
+    """Depois de uma atualização, o Streamlit Cloud troca os arquivos sem reiniciar o Python.
+
+    Sem isto, a tela nova importaria módulos antigos que ficaram na memória e quebraria.
+    """
+    root = Path(__file__).resolve().parents[1]
+    files = [*Path(__file__).parent.glob("*.py"), *(root / "fitness_manager").glob("*.py")]
+    version = tuple(sorted((str(file), file.stat().st_mtime_ns) for file in files))
+    known = getattr(sys, "_fitness_manager_version", None)
+    sys._fitness_manager_version = version
+    if known is None:  # primeira vez: só há módulo antigo se um arquivo mudou depois que o processo começou
+        process = Path("/proc/self")
+        stale = process.exists() and max(mtime for _, mtime in version) > process.stat().st_ctime_ns
+    else:
+        stale = known != version
+    if stale:
+        for name in [name for name in sys.modules if name in ("cloud", "coach", "ia") or name.split(".")[0] == "fitness_manager"]:
+            del sys.modules[name]
+
+
+drop_stale_modules()
 
 import altair as alt
 import ia
@@ -580,6 +607,14 @@ if "store" not in st.session_state:
     st.stop()
 
 store = st.session_state.store
+if type(store) not in (Cloud, Demo):  # sessão aberta antes de uma atualização
+    st.session_state.pop("data", None)
+    try:
+        store = Cloud(*settings(), refresh=store.refresh_token) if store.refresh_token else Demo(today())
+    except CloudError as exc:
+        forget(str(exc))
+        st.rerun()
+    st.session_state.store = store
 demo = isinstance(store, Demo)
 with st.container(horizontal=True, vertical_alignment="center"):
     st.subheader("Fitness Manager", anchor=False)
