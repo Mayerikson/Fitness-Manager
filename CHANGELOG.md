@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.1.0-beta.18 — atualização sem quebrar o app online
+
+- Depois de um merge, o Streamlit Cloud misturava a tela nova com módulos antigos da memória e mostrava `ImportError`. O app agora descarta os módulos antigos e mantém a sessão aberta.
+
 ## 5.1.0-beta.17 — conte como você está, com IA opcional
 
 - Campo de texto livre na tela de treino. O Gemini transforma o relato em cansaço, sono e regiões com dor; a pessoa confere antes de salvar.

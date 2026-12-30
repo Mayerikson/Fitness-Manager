@@ -24,7 +24,7 @@ Registro pessoal de musculação, alimentação, medidas e corrida, em portuguê
 
 Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios e materiais do curso privado. Exemplos e testes usam só dados fictícios.
 
-## Verificação da 5.1.0-beta.17 (30/12/2026)
+## Verificação da 5.1.0-beta.18 (30/12/2026)
 
 | Status | Item | Evidência |
 | --- | --- | --- |
