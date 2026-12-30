@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.1.0-beta.12 — vídeos e dicas no celular
+
+- O app offline mostra o vídeo de execução e a dica de treino, que antes só existiam na tela do PC. A dica usa os treinos salvos no aparelho e funciona sem internet; o vídeo precisa de internet.
+- Instruções de uso na primeira abertura.
+- O painel online explica onde registrar os treinos.
+
 ## 5.1.0-beta.11 — sincronização privada e painel online
 
 - App offline: login opcional e envio dos treinos concluídos ao Supabase quando há internet. Treino corrigido é reenviado; um celular novo recupera o histórico.

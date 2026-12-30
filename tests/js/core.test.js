@@ -70,3 +70,20 @@ test("isPublicKey recusa chaves secretas", () => {
     assert.equal(core.isPublicKey("sb_secret_abc"), false);
     assert.equal(core.isPublicKey(jwt("service_role")), false);
 });
+
+test("suggestTraining segue as mesmas regras do PC", () => {
+    const day = (id, date, entry, count = 2) => workout(id, date, Array(count).fill(set({reps: 12, rir: "3", ...entry})));
+    const tip = (workouts, options) => core.suggestTraining(workouts,
+        {exercise: "Supino", status: "regular", goal: "general", today: "2026-12-30", ...options}).status;
+    const two = [day("a", "2026-12-20", {}), day("b", "2026-12-27", {})];
+    assert.equal(tip(two), "PROGRESSION_CANDIDATE");
+    assert.equal(tip(two, {pain: true}), "BLOCKED");
+    assert.equal(tip(two, {status: "returning"}), "CONSERVATIVE_RETURN");
+    assert.equal(tip(two, {today: "2027-01-24"}), "CONSERVATIVE_RETURN");
+    assert.equal(tip(two, {status: "new"}), "NEEDS_BASELINE");
+    assert.equal(tip(two, {goal: "endurance"}), "MAINTAIN_AND_OBSERVE");
+    assert.equal(tip([]), "NEEDS_BASELINE");
+    assert.equal(tip(two.slice(1)), "MAINTAIN_AND_OBSERVE");
+    assert.equal(tip([day("a", "2026-12-20", {rir: ""}), two[1]]), "MAINTAIN_AND_OBSERVE");
+    assert.equal(tip([day("a", "2026-12-20", {load: "25"}), two[1]]), "MAINTAIN_AND_OBSERVE");
+});

@@ -17,6 +17,7 @@ from cloud import (
     weekly_counts,
 )
 
+PHONE_APP = "https://mayerikson.github.io/Fitness-Manager/"
 COLOR = "#168a5a"  # uma série por gráfico, legível nos temas claro e escuro
 
 
@@ -55,8 +56,11 @@ def login():
 
 
 def dashboard(workouts, today, demo):
+    if not demo:
+        st.link_button("Registrar treino", PHONE_APP, type="primary", width="stretch")
     if not workouts:
-        st.info("Nenhum treino sincronizado ainda. No celular, conclua um treino e entre na mesma conta.")
+        st.info("Nenhum treino sincronizado ainda. Este painel só mostra a evolução. Para registrar, toque em "
+                "Registrar treino, conclua um treino e entre na mesma conta em Sincronização, no fim da tela.")
         return
     recent = [w for w in workouts if w["date"] > (today - timedelta(days=28)).isoformat()]
     last = datetime.fromisoformat(max(w["date"] for w in workouts))

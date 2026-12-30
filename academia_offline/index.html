@@ -30,6 +30,15 @@
       <strong id="rest-left" role="timer"></strong>
       <button id="rest-stop" class="secondary" type="button">Parar</button>
     </div>
+    <section id="welcome" aria-labelledby="welcome-title" hidden>
+      <h2 id="welcome-title">Como registrar</h2>
+      <ol>
+        <li>Toque em <strong>Iniciar treino</strong>.</li>
+        <li>Escolha o exercício, veja o vídeo e a dica.</li>
+        <li>Informe repetições e carga e toque em <strong>Salvar série</strong>.</li>
+        <li>No fim, toque em <strong>Concluir treino</strong>.</li>
+      </ol>
+    </section>
     <section id="workout" aria-labelledby="title" hidden>
       <h2 id="title">Treino</h2>
       <label for="history">Treinos no celular</label>
@@ -38,7 +47,30 @@
         <h3 id="edit-title" hidden>Editar série</h3>
         <label for="exercise">Exercício</label>
         <select id="exercise"></select>
+        <a id="video" class="button secondary" target="_blank" rel="noopener noreferrer" hidden>Ver vídeo da execução</a>
         <p id="previous" hidden></p>
+        <div id="tip" aria-live="polite" hidden>
+          <strong id="tip-title"></strong>
+          <p id="tip-text"></p>
+          <details>
+            <summary>Ajustar a dica para mim</summary>
+            <label for="training-status">Seu momento</label>
+            <select id="training-status">
+              <option value="new">Começando agora</option>
+              <option value="returning">Voltando após uma pausa</option>
+              <option value="regular">Treinando regularmente</option>
+            </select>
+            <label for="goal">Objetivo</label>
+            <select id="goal">
+              <option value="general">Condicionamento geral</option>
+              <option value="hypertrophy">Hipertrofia</option>
+              <option value="strength">Força</option>
+              <option value="endurance">Resistência</option>
+            </select>
+            <label class="check"><input id="pain" type="checkbox"> Estou com dor ou algum sintoma</label>
+          </details>
+          <p class="help">Sugestão geral baseada nos seus registros. Não substitui um profissional.</p>
+        </div>
         <div class="fields">
           <div>
             <label for="reps">Repetições</label>
@@ -71,7 +103,7 @@
             </select>
           </div>
         </div>
-        <p id="rir-help" class="help">RIR é quantas repetições você ainda conseguiria fazer. O PC usa esse dado para sugerir progressão.</p>
+        <p id="rir-help" class="help">RIR é quantas repetições você ainda conseguiria fazer. A dica usa esse dado para sugerir aumento de carga.</p>
         <button id="save-set" type="submit">Salvar série</button>
         <button id="cancel-edit" class="secondary" type="button" hidden>Cancelar edição</button>
         <button id="repeat" class="secondary" type="button" hidden>Repetir última série</button>

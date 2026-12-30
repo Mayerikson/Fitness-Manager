@@ -23,7 +23,7 @@ Registro pessoal de musculação, alimentação, medidas e corrida, em portuguê
 
 Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios e materiais do curso privado. Exemplos e testes usam só dados fictícios.
 
-## Verificação da 5.1.0-beta.11 (30/12/2026)
+## Verificação da 5.1.0-beta.12 (30/12/2026)
 
 | Status | Item | Evidência |
 | --- | --- | --- |
@@ -34,7 +34,8 @@ Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios
 | PASS | Importação do JSON exportado pelo app | 3 treinos gravados; repetir o arquivo contou 3 duplicatas |
 | PASS | Migração de banco criado pela beta.9 | dados mantidos, backup criado e restaurado |
 | PASS | Streamlit com `AppTest` | iniciar treino, exercício novo, salvar série e calcular sugestão |
-| NOT_RUN | Projeto real no Supabase e publicação no Streamlit Community Cloud | dependem das contas do dono |
+| PASS | Projeto real no Supabase | tabela e regras aplicadas, acesso sem login negado, novos cadastros desligados |
+| NOT_RUN | Primeiro treino real do celular até o painel | aguarda o dono
 | NOT_RUN | Celular físico, Safari, Windows, bot real do Telegram, transcrição real e GitHub Actions | fora do ambiente desta verificação |
 
 ## Próxima ação
