@@ -35,7 +35,7 @@ A chave publicável pode aparecer no site. **Nunca** use nem compartilhe a chave
 
 1. Entre em https://share.streamlit.io com sua conta do GitHub e crie um app a partir deste repositório.
 2. Branch: `main`. Arquivo principal: `streamlit_nuvem/app.py`.
-3. Em **Advanced settings**, no campo **Secrets**, cole:
+3. Em **Advanced settings**, escolha Python 3.11 ou mais novo e, no campo **Secrets**, cole:
 
    ```toml
    [supabase]
