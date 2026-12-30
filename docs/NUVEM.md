@@ -46,6 +46,24 @@ A chave publicável pode aparecer no site. **Nunca** use nem compartilhe a chave
 4. Publique, abra o endereço e entre com o mesmo e-mail e senha.
 5. Recomendado: em **Settings → Sharing**, restrinja o acesso ao seu e-mail. O painel já pede login; isso acrescenta uma segunda barreira. Para usar a demonstração como portfólio, deixe público: visitantes sem senha só veem dados fictícios.
 
+## 4. Ligar a IA (opcional)
+
+Permite escrever "dormi mal e meu ombro dói" em vez de marcar botões. A IA só entende o texto; as regras do app decidem o treino.
+
+1. Crie uma chave em https://aistudio.google.com/apikey, com sua conta do Google.
+2. No Streamlit, abra **Settings → Secrets** e acrescente, sem apagar o que já existe:
+
+   ```toml
+   [gemini]
+   key = "SUA_CHAVE"
+   ```
+
+3. Salve. O campo **Conte como você está** aparece na aba Treino.
+
+**Gratuito ou pago?** No plano gratuito, o Google pode usar os textos para melhorar produtos, revisores humanos podem lê-los, e os termos pedem para não enviar informações sensíveis ou pessoais. Relato de dor é informação de saúde. Para uso real, ative o faturamento e um limite de gasto no projeto da chave; no plano pago, os textos não são usados para melhorar produtos.
+
+Esta chave é **secreta**: fica só nos Secrets, nunca no GitHub nem em conversas. São enviados apenas o texto escrito e as instruções; peso, medidas e e-mail não vão.
+
 ## Confira a privacidade
 
 Abra o painel em uma janela anônima. Sem sua senha, só a demonstração deve funcionar.

@@ -9,6 +9,7 @@ FORBIDDEN_PARTS = {".git", ".venv", "venv", "node_modules", "backups", "pre-rest
 FORBIDDEN_SUFFIXES = {".sqlite", ".sqlite3", ".sqlite.enc", ".sqlite.json", ".pyc"}
 SECRET_PATTERNS = [
     re.compile(r"(?i)(api[_-]?key|secret|token|password)\s*[:=]\s*['\"][^'\"]{12,}['\"]"),
+    re.compile(r"AIza[A-Za-z0-9_-]{30,}"),
     re.compile(r"sb_secret_[A-Za-z0-9_-]{12,}"),
     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
 ]

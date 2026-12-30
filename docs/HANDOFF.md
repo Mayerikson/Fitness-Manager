@@ -17,14 +17,14 @@ Registro pessoal de musculação, alimentação, medidas e corrida, em portuguê
 - **Regras fora da interface.** Streamlit e app offline chamam funções testáveis.
 - `SKILL.md` é a entrada portátil; `MODULE.md` é convenção interna de governança.
 - **Streamlit é a tela principal.** `streamlit_nuvem/` registra treino, dia e ficha no Supabase, com login e regras por linha. O app offline é a reserva sem internet. Medidas e alimentação ficam no PC.
-- **Ajustes por regras explicáveis** em `streamlit_nuvem/coach.py`. IA só quando a pessoa copia o resumo.
+- **Ajustes por regras explicáveis** em `streamlit_nuvem/coach.py`. IA opcional (Gemini) só interpreta o relato do dia e a pessoa confirma; ela não decide treino.
 - LangChain, LangGraph, banco vetorial e multiusuário ficam adiados até haver necessidade comprovada.
 
 ## Nunca publicar
 
 Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios e materiais do curso privado. Exemplos e testes usam só dados fictícios.
 
-## Verificação da 5.1.0-beta.16 (30/12/2026)
+## Verificação da 5.1.0-beta.17 (30/12/2026)
 
 | Status | Item | Evidência |
 | --- | --- | --- |
@@ -37,6 +37,7 @@ Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios
 | PASS | Streamlit com `AppTest` | iniciar treino, exercício novo, salvar série e calcular sugestão |
 | PASS | Projeto real no Supabase | tabela e regras aplicadas, acesso sem login negado, novos cadastros desligados |
 | NOT_RUN | Primeiro treino real do celular até o painel | aguarda o dono
+| NOT_RUN | Chamada real ao Gemini | exige a chave do dono; testado com respostas simuladas |
 | NOT_RUN | Celular físico, Safari, Windows, bot real do Telegram, transcrição real e GitHub Actions | fora do ambiente desta verificação |
 
 ## Próxima ação

@@ -7,6 +7,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import altair as alt
+import ia
 import streamlit as st
 from cloud import Cloud, CloudError, Demo, SignedOut, describe, exercises, export_document, load_history, weekly_counts
 from coach import (
@@ -198,13 +199,70 @@ def welcome(data):
     st.caption("Já tem sua própria série? Comece com esta e edite na aba Ficha, ou use um modelo e troque os exercícios.")
 
 
+# ---------- conte como você está ----------
+
+def ia_settings():
+    try:
+        section = st.secrets["gemini"]
+        return section["key"].strip(), section.get("model", ia.MODEL).strip()
+    except (KeyError, FileNotFoundError):
+        return None
+
+
+def tell(checkin, day):
+    """Texto livre: a IA entende, a pessoa confere, e só então o dia é salvo."""
+    config = ia_settings()
+    if not config or isinstance(st.session_state.store, Demo):
+        return
+    understood = st.session_state.get("understood")
+    if understood:
+        with st.container(border=True):
+            st.markdown("**Foi isso que entendi?**")
+            st.markdown(f"- Como está: {FEELINGS[understood['feeling']]}")
+            if understood["sleep_hours"] is not None:
+                st.markdown(f"- Sono: {understood['sleep_hours']:g} h".replace(".", ","))
+            if understood["pain_areas"]:
+                st.markdown(f"- Dor: {', '.join(understood['pain_areas'])}")
+            elif understood["pain"] and not understood["alert"]:
+                st.markdown("- Dor ou sintoma em outro lugar")
+            if understood["alert"]:
+                st.markdown("- **Sinal de alerta**: dor no peito, falta de ar, desmaio ou tontura forte")
+            with st.container(horizontal=True):
+                yes, no = st.button("Sim, ajustar meu treino", type="primary"), st.button("Não, escrever de novo")
+        if yes:
+            st.session_state.pop("understood")
+            saved = {key: value for key, value in (checkin or {}).items() if key in EMPTY_DAY}
+            sleep = understood["sleep_hours"] if understood["sleep_hours"] is not None else saved.get("sleep_hours")
+            st.session_state.store.save_checkin(EMPTY_DAY | saved | understood | {"sleep_hours": sleep, "date": day.isoformat()})
+            done("Anotado. O treino de hoje já foi ajustado.")
+        if no:
+            st.session_state.pop("understood")
+            st.rerun()
+        return
+    box = st.expander("Mudou alguma coisa? Conte com suas palavras") if checkin else st.container()
+    with box, st.form("tell", clear_on_submit=False):
+        text = st.text_area("Conte como você está", max_chars=ia.MAX_TEXT, height=80,
+                            placeholder="Exemplo: dormi 4 horas e meu ombro incomoda quando levanto o braço")
+        st.caption("O texto é enviado ao Google Gemini para ser entendido. Não escreva nome nem dados pessoais.")
+        if st.form_submit_button("Entender", width="stretch"):
+            try:
+                with st.spinner("Lendo…"):
+                    result = ia.understand(text, *config)
+            except ia.IAError as exc:
+                st.error(str(exc))
+            else:
+                st.session_state.understood = result | {"note": text.strip()[:ia.MAX_TEXT]}
+                st.rerun()
+
+
 # ---------- treino ----------
 
 def training(data, day):
     plan = data["plans"][0] if data["plans"] else None
     current = next((w for w in data["workouts"] if w["date"] == day.isoformat()), None)
     checkin = next((c for c in data["checkins"] if c["date"] == day.isoformat()), None)
-    if not checkin:
+    tell(checkin, day)
+    if not checkin and "understood" not in st.session_state:
         quick = st.pills("Como você está hoje?", list(QUICK), key=f"quick-{day}")
         if quick == "Com dor":
             st.info("Marque onde dói na aba **Meu dia**. Eu tiro do treino o que costuma exigir essa região.")
