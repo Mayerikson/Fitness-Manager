@@ -2,11 +2,13 @@
 // Os limites repetem fitness_manager/contracts.py; tests/test_offline_app.py compara os dois.
 const LIMITS = {maxReps: 300, maxLoadKg: 1000, maxRir: 10, maxEntries: 500, maxExerciseChars: 100};
 
-const DEFAULT_EXERCISES = [
-    "Supino reto com barra",
-    "Remada curvada com barra, pegada pronada",
-    "Agachamento livre",
-];
+// Vídeos já usados em ui_streamlit/app.py; tests/test_offline_app.py compara as duas listas.
+const VIDEOS = {
+    "Supino reto com barra": "https://youtu.be/EZMYCLKuGow",
+    "Remada curvada com barra, pegada pronada": "https://youtu.be/TfxJMertfsw",
+    "Agachamento livre": "https://youtu.be/zgk71dUUt0Y",
+};
+const DEFAULT_EXERCISES = Object.keys(VIDEOS);
 
 class GymError extends Error {}
 
@@ -60,6 +62,48 @@ function exportDocument(workouts) {
         workouts: workouts.map(({id, date, completedAt, entries}) => ({id, date, completedAt, entries}))};
 }
 
+const GOALS = {
+    general: {sets: "2", reps: "8-12"},
+    hypertrophy: {sets: "2-3", reps: "8-12"},
+    strength: {sets: "2-3", reps: "5-8"},
+    endurance: {sets: "2", reps: "12-15"},
+};
+
+// Mesmas regras de fitness_manager/training_recommendations.py, com o histórico do celular.
+function suggestTraining(workouts, {exercise, status, goal, pain, today}) {
+    if (pain) {
+        return {status: "BLOCKED", title: "Sem sugestão hoje",
+            text: "Você informou dor ou sintoma. Não aumente a carga e procure avaliação profissional."};
+    }
+    const sessions = workouts
+        .filter((item) => item.completedAt && item.entries.some((entry) => entry.exercise === exercise))
+        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+        .map((item) => ({date: item.date, entries: item.entries.filter((entry) => entry.exercise === exercise)}));
+    const gap = sessions.length ? (Date.parse(today) - Date.parse(sessions[0].date)) / 86400000 : null;
+    if (status === "returning" || (status === "regular" && gap !== null && gap >= 28)) {
+        return {status: "CONSERVATIVE_RETURN", title: "Volte com calma",
+            text: "Faça 1-2 séries de 8-12 repetições, deixando 4 ou mais em reserva. " +
+                "Não use a carga antiga direto: aqueça aos poucos e escolha um peso confortável."};
+    }
+    if (status === "new" || !sessions.length) {
+        return {status: "NEEDS_BASELINE", title: "Descubra sua carga inicial",
+            text: "Faça 1-2 séries de 8-12 repetições, deixando 4-5 em reserva. " +
+                "Aqueça e escolha um peso leve, que permita boa técnica do início ao fim."};
+    }
+    const range = GOALS[goal];
+    const top = Number(range.reps.split("-")[1]);
+    const recent = sessions.slice(0, 2).flatMap((item) => item.entries);
+    const ready = sessions.length >= 2 && new Set(recent.map((entry) => entry.loadKg)).size === 1 &&
+        recent.every((entry) => entry.rir !== undefined && entry.rir >= 3 && entry.reps >= top);
+    const plan = `Faça ${range.sets} séries de ${range.reps} repetições, deixando 2-4 em reserva. `;
+    const load = `${String(sessions[0].entries.at(-1).loadKg).replace(".", ",")} kg`;
+    return ready ? {status: "PROGRESSION_CANDIDATE", title: "Pode testar um pouco mais de carga",
+        text: `${plan}Sua última carga foi ${load}: teste o menor aumento disponível. Se a técnica piorar, volte.`} :
+        {status: "MAINTAIN_AND_OBSERVE", title: "Mantenha a carga",
+            text: `${plan}Continue com ${load}. Para sugerir aumento, preciso de dois treinos com a mesma carga, ` +
+                `${top} repetições e 3 ou mais em reserva (RIR) em todas as séries.`};
+}
+
 const needsSync = (workout) => Boolean(workout.completedAt && !workout.syncedAt);
 
 const toCloud = ({id, date, createdAt, completedAt, entries}) =>
@@ -87,7 +131,7 @@ function formatClock(milliseconds) {
 }
 
 if (typeof module !== "undefined") {
-    module.exports = {LIMITS, DEFAULT_EXERCISES, GymError, parseSet, addExercise, previousSets,
+    module.exports = {LIMITS, VIDEOS, DEFAULT_EXERCISES, suggestTraining, GymError, parseSet, addExercise, previousSets,
         repeatLast, exportable, pendingExport, exportDocument, formatClock,
         needsSync, toCloud, fromCloud, isPublicKey};
 }

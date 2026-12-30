@@ -38,3 +38,12 @@ summary { min-height: 46px; padding: .6rem 0; font-weight: 600; cursor: pointer;
 #rest-bar { position: sticky; top: .5rem; z-index: 1; display: flex; justify-content: space-between; align-items: center;
   gap: 1rem; padding: .6rem .8rem; border-radius: .6rem; background: #12231e; color: #f9fcf3; font-variant-numeric: tabular-nums; }
 #finish, #export-one, #reopen { width: 100%; margin-top: .5rem; }
+a.button { display: grid; place-items: center; min-height: 46px; padding: .55rem .7rem; border: 1px solid #1b513e;
+  border-radius: .6rem; background: #e3efde; color: #123a2c; font-weight: 700; text-decoration: none; }
+#tip { padding: .8rem; border-radius: .6rem; background: #eef5ea; }
+#tip p { margin: .35rem 0 0; }
+#tip details { margin: 0; }
+#tip label { margin-top: .5rem; }
+.check { display: flex; align-items: center; gap: .6rem; }
+.check input { width: 24px; min-height: 24px; }
+#welcome li { margin: .4rem 0; }

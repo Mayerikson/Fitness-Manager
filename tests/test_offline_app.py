@@ -17,6 +17,13 @@ class OfflineAppTests(unittest.TestCase):
         self.assertEqual(limits["maxRir"], contracts.MAX_RIR)
         self.assertLessEqual(limits["maxExerciseChars"], contracts.MAX_EXERCISE_CHARS)
 
+    def test_videos_match_the_pc_screen(self):
+        def links(path):
+            return dict(re.findall(r'"([^"]+)": "(https://youtu\.be/[^"]+)"', path.read_text(encoding="utf-8")))
+        phone = links(APP / "core.js")
+        self.assertEqual(len(phone), 3)
+        self.assertEqual(phone, links(APP.parent / "ui_streamlit" / "app.py"))
+
     def test_service_worker_caches_every_file_of_the_page(self):
         page = (APP / "index.html").read_text(encoding="utf-8")
         worker = (APP / "sw.js").read_text(encoding="utf-8")

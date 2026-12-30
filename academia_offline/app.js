@@ -1,4 +1,4 @@
-/* global DEFAULT_EXERCISES, GymError, LIMITS, addExercise, exportDocument, exportable, formatClock,
+/* global VIDEOS, suggestTraining, DEFAULT_EXERCISES, GymError, LIMITS, addExercise, exportDocument, exportable, formatClock,
    cloud, needsSync, parseSet, pendingExport, previousSets, repeatLast */
 
 const field = (id) => document.getElementById(id);
@@ -10,12 +10,14 @@ let shown = [];
 let refillForm = true;
 
 // Preferências pequenas. Se o navegador bloquear o armazenamento, valem só nesta abertura.
-const preferences = {catalog: DEFAULT_EXERCISES, rest: "90"};
+const preferences = {catalog: DEFAULT_EXERCISES, rest: "90", status: "new", goal: "general"};
 const preferencesKey = `fitness-manager-academia:${location.pathname.replace(/index\.html$/, "")}:preferencias`;
 try {
     const saved = JSON.parse(localStorage.getItem(preferencesKey)) || {};
     if (Array.isArray(saved.catalog)) preferences.catalog = saved.catalog.filter((item) => typeof item === "string");
-    if (typeof saved.rest === "string") preferences.rest = saved.rest;
+    for (const name of ["rest", "status", "goal"]) {
+        if (typeof saved[name] === "string") preferences[name] = saved[name];
+    }
 } catch { /* usa os valores padrão */ }
 
 function savePreferences() {
@@ -94,7 +96,21 @@ function showCatalog(selected) {
     field("remove-exercise").disabled = !names.length;
 }
 
+function showTip() {
+    const exercise = field("exercise").value;
+    const tip = suggestTraining(shown.filter((item) => item.id !== activeId), {exercise,
+        status: field("training-status").value, goal: field("goal").value, pain: field("pain").checked,
+        today: localDate(new Date())});
+    field("tip").hidden = !exercise;
+    field("tip-title").textContent = tip.title;
+    field("tip-text").textContent = tip.text;
+}
+
 function showPrevious() {
+    const video = VIDEOS[field("exercise").value];
+    field("video").hidden = !video;
+    if (video) field("video").href = video;
+    showTip();
     const previous = previousSets(shown, field("exercise").value, activeId);
     field("previous").hidden = !previous;
     if (!previous) return;
@@ -167,6 +183,7 @@ function render(workouts) {
         "os registros se os dados do navegador forem apagados.";
     field("export").disabled = !workouts.some((item) => item.completedAt);
     field("workout").hidden = !workout;
+    field("welcome").hidden = Boolean(workout);
     if (!workout) return;
 
     if (editing && (editing.workoutId !== workout.id || workout.completedAt)) setEditing(null);
@@ -246,6 +263,18 @@ field("remove-exercise").onclick = () => run(async () => {
     if (!editing) suggestValues();
     notice(`${name} saiu da lista.`);
 });
+
+for (const [id, name] of [["training-status", "status"], ["goal", "goal"]]) {
+    const initial = field(id).value;
+    field(id).value = preferences[name];
+    if (!field(id).value) field(id).value = initial;
+    field(id).onchange = () => {
+        preferences[name] = field(id).value;
+        savePreferences();
+        showTip();
+    };
+}
+field("pain").onchange = showTip;
 
 let restEnd = 0;
 let restTimer;
