@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.1.0-beta.16 — o treino do dia ouve você
+
+- "Como você está hoje?" na tela de treino. A resposta muda o treino: completo, mais leve, curto ou descanso.
+- Dor por região: tira os exercícios que costumam exigir aquela parte e sugere outro dia da ficha quando metade ou mais do treino é afetada.
+- Sintomas de alerta, como dor no peito, interrompem o treino e orientam a procurar atendimento.
+- Biblioteca pessoal de vídeos, guardada só na conta da pessoa, com busca e vídeo dentro do app.
+
 ## 5.1.0-beta.15 — perfil no primeiro acesso e resposta para "é hora de mudar?"
 
 - Primeiro acesso: perguntas sobre experiência, objetivo, dias e tempo, e uma ficha sugerida com o motivo de cada escolha.

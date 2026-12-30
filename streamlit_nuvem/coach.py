@@ -38,6 +38,39 @@ GROUPS = {
     "Panturrilha": ["Panturrilha em pé", "Panturrilha no leg press", "Panturrilha sentado"],
     "Abdômen": ["Abdominal na polia", "Abdominal no solo", "Abdominal máquina"],
 }
+# Nome equivalente na biblioteca pessoal de vídeos, quando a pessoa tem uma.
+VIDEO_NAMES = {
+    "Supino reto com barra": "Supino Reto Barra", "Supino reto com halteres": "Supino Reto Halteres",
+    "Flexão de braço": "Flexão De Braço", "Supino inclinado com halteres": "Supino Inclinado Halteres",
+    "Supino inclinado com barra": "Supino Inclinado Barra", "Crucifixo máquina": "Peck Deck / Crucifixo Na Máquina",
+    "Crossover": "Cross-Over Polia Média", "Crucifixo com halteres": "Crucifixo Reto Halteres",
+    "Remada curvada com barra, pegada pronada": "Remada Curvada Barra Peg Pronada", "Remada baixa": "Remada Cross Peg Neutra",
+    "Remada máquina": "Remada Máquina Peg Neutra", "Remada unilateral com halter": "Remada Halter Unilateral Peg Neutra",
+    "Puxada na frente": "Puxada Vertical Peg Pronada", "Puxada com triângulo": "Puxada Vertical Com Triângulo",
+    "Desenvolvimento com halteres": "Desenvolvimento Halteres", "Desenvolvimento máquina": "Desenvolvimento Máquina",
+    "Desenvolvimento com barra": "Desenvolvimento Militar", "Elevação lateral com halteres": "Elevação Lateral Halteres",
+    "Elevação lateral na polia": "Elevação Lateral Cross Anterior", "Rosca direta": "Rosca Direta Barra Reta ou Barra W",
+    "Rosca alternada": "Rosca Alternada Halteres", "Rosca martelo": "Rosca Martelo Halteres", "Rosca na polia": "Rosca Direta Cross",
+    "Tríceps na polia": "Tríceps Pulley Peg Pronada", "Tríceps francês": "Rosca Francesa Halteres Peg Neutra",
+    "Agachamento livre": "Agachamento Livre", "Leg press": "Leg Press", "Agachamento no hack": "Agachamento Hack",
+    "Agachamento com halter": "Agachamento Halteres", "Cadeira extensora": "Cadeira Extensora", "Avanço com halteres": "Avanço Halteres",
+    "Stiff com halteres": "Stiff Halteres", "Elevação pélvica": "Elevação Pélvica Barra", "Cadeira flexora": "Cadeira Flexora",
+    "Mesa flexora": "Mesa Flexora", "Panturrilha em pé": "Gêmeos Em Pé Máquina", "Panturrilha no leg press": "Gêmeos Leg Press",
+    "Panturrilha sentado": "Gêmeos Sentado Máquina", "Abdominal no solo": "Supra",
+}
+
+# Grupos e músculos que costumam exigir cada região. Usado só para evitar, nunca para diagnosticar.
+PAIN_AREAS = {
+    "Ombro": {"Peito", "Peito inclinado", "Peito (abertura)", "Ombros", "Ombros (lateral)", "Costas (puxada)",
+              "Peitoral", "Deltóides", "Trapézio", "Dorsais"},
+    "Cotovelo ou punho": {"Peito", "Peito inclinado", "Costas (remada)", "Costas (puxada)", "Ombros", "Bíceps", "Tríceps",
+                          "Peitoral", "Dorsais", "Deltóides", "Antebraço"},
+    "Lombar": {"Costas (remada)", "Pernas (joelho)", "Posterior e glúteo", "Abdômen", "Dorsais", "Coxas", "Glúteos", "Abdômen e core"},
+    "Quadril": {"Pernas (joelho)", "Quadríceps", "Posterior e glúteo", "Coxas", "Glúteos"},
+    "Joelho": {"Pernas (joelho)", "Quadríceps", "Posterior", "Coxas"},
+    "Tornozelo ou pé": {"Pernas (joelho)", "Quadríceps", "Panturrilha", "Panturrilhas", "Coxas"},
+    "Pescoço": {"Ombros", "Ombros (lateral)", "Costas (puxada)", "Abdômen", "Deltóides", "Trapézio", "Abdômen e core"},
+}
 CATALOG = [name for names in GROUPS.values() for name in names]
 
 
@@ -216,11 +249,63 @@ def should_change(plan: dict, workouts: list[dict], checkins: list[dict], profil
             "action": "A ficha ainda está funcionando. Trocar agora faria você recomeçar as cargas sem necessidade."}
 
 
-def video(exercise: str) -> tuple[str, bool]:
-    """Link e se ele é um vídeo já escolhido (True) ou só uma busca (False)."""
-    if exercise in VIDEOS:
-        return VIDEOS[exercise], True
+def video(exercise: str, library: list[dict] = ()) -> tuple[str, bool]:
+    """Link e se ele é um vídeo da lista (True) ou só uma busca (False)."""
+    known = {row["name"].casefold(): row["url"] for row in library}
+    found = known.get(exercise.casefold()) or known.get(VIDEO_NAMES.get(exercise, "").casefold()) or VIDEOS.get(exercise)
+    if found:
+        return found, True
     return f"https://www.youtube.com/results?search_query={quote_plus('como fazer ' + exercise + ' execução')}", False
+
+
+def hurts(exercise: str, checkin: dict | None, library: list[dict] = ()) -> bool:
+    """O exercício costuma exigir alguma região marcada com dor hoje?"""
+    areas = (checkin or {}).get("pain_areas") or []
+    groups = {name for name, exercises in GROUPS.items() if exercise in exercises}
+    groups |= {row["muscle"] for row in library if row["name"].casefold() == exercise.casefold()}
+    return any(groups & PAIN_AREAS.get(area, set()) for area in areas)
+
+
+def adapt_day(items: list[dict], day: str, checkin: dict | None, library: list[dict] = ()) -> dict:
+    """Que treino dá para fazer hoje? Adapta o dia da ficha ao que a pessoa contou."""
+    planned = [item for item in items if item["day"] == day]
+    if not checkin:
+        return {"title": None, "text": "", "items": planned, "skipped": []}
+    if checkin.get("alert"):
+        return {"title": "Hoje não treine", "items": [], "skipped": [item["exercise"] for item in planned],
+                "text": "Dor no peito, falta de ar, desmaio ou tontura forte precisam de avaliação médica agora. No Brasil, o SAMU "
+                        "atende pelo 192."}
+    skipped = [item["exercise"] for item in planned if hurts(item["exercise"], checkin, library)]
+    kept = [item for item in planned if item["exercise"] not in skipped]
+    sleep = checkin.get("sleep_hours")
+    title, text = "Treino completo", "Você está bem para o treino planejado."
+    if checkin["feeling"] == 1 or (sleep is not None and sleep < 4):
+        kept = kept[:3]
+        title = "Treino curto ou descanso"
+        text = ("Hoje o corpo pede menos. Faça só estes exercícios, leves, ou descanse. Um dia ruim não atrapalha sua evolução.")
+    elif checkin["feeling"] == 2 or (sleep is not None and sleep < 5):
+        title, text = "Treino mais leve", "Uma série a menos por exercício e sem subir carga. Amanhã você retoma."
+    if skipped:
+        text += f" Tirei o que costuma exigir a região com dor: {', '.join(skipped)}."
+        if title == "Treino completo":
+            title, text = "Treino adaptado", text.replace("Você está bem para o treino planejado. ", "")
+        if not kept:
+            title, text = "Melhor outro treino", "Todo este treino costuma exigir a região com dor. Escolha outro dia da ficha ou descanse."
+    return {"title": title, "text": text, "items": kept, "skipped": skipped}
+
+
+def best_day(items: list[dict], suggested: str, checkin: dict | None, library: list[dict] = ()) -> str:
+    """Troca a ordem dos dias quando a dor atrapalha metade ou mais do treino sugerido."""
+    order = days(items)
+    start = order.index(suggested)
+
+    def affected(day):
+        rows = [item for item in items if item["day"] == day]
+        return sum(hurts(item["exercise"], checkin, library) for item in rows) / len(rows)
+
+    if affected(suggested) < 0.5:
+        return suggested
+    return min(order[start:] + order[:start], key=affected)
 
 
 def alternatives(exercise: str) -> list[str]:
@@ -290,7 +375,7 @@ def advise(workouts: list[dict], item: dict, checkin: dict | None, today: date) 
     load = history[0]["load_kg"] if history else None
     kilos = f"{load:g} kg".replace(".", ",") if load is not None else ""
     base = {"sets": item["sets"], "reps": item["reps"], "load": load}
-    if checkin and checkin.get("pain"):
+    if checkin and checkin.get("pain") and not checkin.get("pain_areas"):
         return base | {"title": "Sem aumento de carga hoje",
                        "text": "Você marcou dor. Pule o que incomodar, não force e procure um profissional se continuar."}
     result = suggest_from_history(
