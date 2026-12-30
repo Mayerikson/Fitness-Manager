@@ -11,8 +11,13 @@ from scripts.telegram_gateway import _command_payload, handle_message, process_u
 class FakeTelegram:
     def __init__(self):
         self.messages = []
-    def send(self, chat_id, text):
+        self.buttons = []
+        self.finished = []
+    def send(self, chat_id, text, buttons=None):
         self.messages.append((chat_id, text))
+        self.buttons.append(buttons)
+    def finish_callback(self, callback_id, chat_id, message_id):
+        self.finished.append((callback_id, chat_id, message_id))
 
 
 class TelegramGatewayTests(unittest.TestCase):
@@ -29,7 +34,7 @@ class TelegramGatewayTests(unittest.TestCase):
         self.assertEqual(_command_payload('/peso 72,4')['value'], 72.4)
         self.assertEqual(_command_payload('/corrida 4;42')['distance_km'], 4.0)
         self.assertEqual(_command_payload('/treino A;Supino;3;12;20')['sets'], 3)
-        self.assertIsNone(_command_payload('/corrida 16;90'))
+        self.assertIsNone(_command_payload('/corrida 201;900'))
 
     def test_authorized_private_user_gets_pending_confirmation(self):
         import fitness_manager.db as db_module
@@ -251,6 +256,31 @@ class TelegramGatewayTests(unittest.TestCase):
             self.assertTrue({"message_received", "parse_text", "await_confirmation"} <= actions)
         finally:
             db_module.DB_PATH = original
+
+    def test_buttons_confirm_once_and_only_for_the_allowed_user(self):
+        import fitness_manager.db as db_module
+        with patch.object(db_module, 'DB_PATH', self.db):
+            fake = FakeTelegram()
+            handle_message(fake, {'message_id': 1, 'text': 'peso 72,4', 'from': {'id': 42},
+                                  'chat': {'id': 42, 'type': 'private'}}, 42)
+            confirm = fake.buttons[-1][0][1]
+
+            def tap(user, data):
+                return {'update_id': 900, 'callback_query': {
+                    'id': 'cb', 'data': data, 'from': {'id': user},
+                    'message': {'message_id': 2, 'chat': {'id': user, 'type': 'private'}}}}
+
+            def saved():
+                with session(self.db) as conn:
+                    return conn.execute('SELECT COUNT(*) FROM measurements').fetchone()[0]
+
+            process_updates(fake, [tap(99, confirm)], 42, None)
+            self.assertEqual((saved(), fake.finished), (0, []))
+            process_updates(fake, [tap(42, 'apagar:1')], 42, None)
+            self.assertEqual(saved(), 0)
+            process_updates(fake, [tap(42, confirm), tap(42, confirm)], 42, None)
+            self.assertEqual(saved(), 1)
+            self.assertIn('nao esta pendente', fake.messages[-1][1])
 
 
 if __name__ == '__main__':

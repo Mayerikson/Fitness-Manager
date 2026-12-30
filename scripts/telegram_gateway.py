@@ -60,8 +60,18 @@ class TelegramClient:
             raise RuntimeError("Telegram retornou erro na operacao solicitada.")
         return result.get("result")
 
-    def send(self, chat_id: int, text: str):
-        return self.call("sendMessage", {"chat_id": chat_id, "text": text[:4000]}, timeout=20)
+    def send(self, chat_id: int, text: str, buttons: list[tuple[str, str]] | None = None):
+        payload: dict = {"chat_id": chat_id, "text": text[:4000]}
+        if buttons:
+            payload["reply_markup"] = {"inline_keyboard": [
+                [{"text": label, "callback_data": data} for label, data in buttons]]}
+        return self.call("sendMessage", payload, timeout=20)
+
+    def finish_callback(self, callback_id: str, chat_id: int, message_id: int) -> None:
+        """Stop the button spinner and remove the buttons already used."""
+        self.call("answerCallbackQuery", {"callback_query_id": callback_id}, timeout=20)
+        self.call("editMessageReplyMarkup", {"chat_id": chat_id, "message_id": message_id,
+                                             "reply_markup": {"inline_keyboard": []}}, timeout=20)
 
     def download_audio(self, file_id: str, max_bytes: int = MAX_AUDIO_BYTES) -> bytes:
         """Download a Telegram voice/audio file with a strict size and path limit."""
@@ -108,7 +118,8 @@ def _help_text() -> str:
         "/treino A;Supino reto;3;12;20  (sessao;exercicio;series;reps;kg)\n"
         "/alimento almoco;arroz;150  (refeicao;alimento;gramas)\n"
         "/confirmar ID | /cancelar ID\n/perguntar sua pergunta (usa apenas modelo local configurado)\n"
-        "Tambem aceito texto simples: 'peso 72,4 kg', 'cintura 83 cm' e 'corrida 4 km em 42 min'.\n"
+        "Tambem aceito texto simples: 'peso 72,4 kg ontem', 'cintura 83 cm', "
+        "'corrida 5 km em 30:15' e 'supino reto 3x12 20kg'.\n"
         "Envie tambem uma mensagem de voz: a transcricao local sera exibida para confirmacao. "
         "Audio original e temporario e sera apagado apos o processamento. "
         "Registros ficam pendentes ate sua confirmacao. Macros nao informados nao serao inventados."
@@ -134,16 +145,24 @@ def _command_payload(text: str):
     return None
 
 
+def _format_duration(minutes: float) -> str:
+    total = round(minutes * 60)
+    hours, rest = divmod(total, 3600)
+    text = f"{hours} h {rest // 60:02d} min" if hours else f"{rest // 60} min"
+    return text + (f" {rest % 60:02d} s" if rest % 60 else "")
+
+
 def _format_candidate(payload: dict) -> str:
     kind = payload['type']
+    day = '/'.join(reversed(payload['date'].split('-')))
     if kind == 'measurement':
-        return f"Medida: {payload['kind']} = {payload['value']} {payload['unit']} em {payload['date']}"
+        return f"Medida: {payload['kind']} = {payload['value']} {payload['unit']} em {day}"
     if kind == 'run':
-        return f"Corrida: {payload['distance_km']} km em {payload['duration_min']} min"
+        return f"Corrida: {payload['distance_km']} km em {_format_duration(payload['duration_min'])} ({day})"
     if kind == 'workout':
-        return f"Treino {payload['session']}: {payload['exercise']} - {payload['sets']}x{payload['reps']} com {payload['load_kg']} kg"
+        return f"Treino {payload['session']}: {payload['exercise']} - {payload['sets']}x{payload['reps']} com {payload['load_kg']:g} kg ({day})"
     if kind == 'food':
-        return f"Alimento: {payload['food']} - {payload['quantity_g']} g ({payload['meal']}); macros nao informados"
+        return f"Alimento: {payload['food']} - {payload['quantity_g']} g ({payload['meal']}, {day}); macros nao informados"
     return 'Registro identificado.'
 
 
@@ -222,8 +241,61 @@ def _handle_voice_message(client, message: dict, sender_id: int, chat_id: int, r
         chat_id,
         f"Transcricao local: \"{transcript[:1000]}\"\n\n"
         f"O que entendi:\n{_format_candidate(payload)}\n\n"
-        f"Confirma o registro? Envie /confirmar {event_id}. Para descartar: /cancelar {event_id}.",
+        f"Confirma o registro? Toque em um botao ou envie /confirmar {event_id}. "
+        f"Para descartar: /cancelar {event_id}.",
+        buttons=_confirmation_buttons(event_id),
     )
+
+
+def _resolve_event(client, chat_id: int, action: str, argument: str, run_id: str) -> None:
+    """Confirm or discard one pending event, from a typed command or a button."""
+    confirming = action == 'confirmar'
+    trace_action = "confirm_record" if confirming else "reject_record"
+    event_id = None
+    try:
+        event_id = int(argument)
+        with session() as conn:
+            if confirming:
+                reply = confirm_event(conn, event_id)
+            else:
+                reject_event(conn, event_id)
+                reply = f"Registro {event_id} cancelado. Nenhum dado fitness foi gravado."
+        _trace(run_id, "ingestion", trace_action, "PASS", "user_confirmed" if confirming else "user_cancelled",
+               details={"record_id": event_id})
+    except (ValueError, TypeError) as exc:
+        _trace(run_id, "ingestion", trace_action, "BLOCKED",
+               "confirmation_not_pending" if confirming else "rejection_not_pending",
+               details={"exception_type": type(exc).__name__})
+        reply = str(exc) if event_id is not None else f"Informe o numero do registro, por exemplo /{action} 12."
+    except sqlite3.IntegrityError:
+        _trace(run_id, "ingestion", trace_action, "FAIL", "integrity_constraint", details={"record_id": event_id})
+        # A constraint failure must not poison Telegram polling forever.
+        with session() as conn:
+            mark_event_error(conn, event_id)
+        reply = ('O registro violou uma regra de integridade e foi colocado em estado de erro. '
+                 'Nenhum dado foi salvo. Envie novamente com valores corrigidos.')
+    client.send(chat_id, reply)
+
+
+def _confirmation_buttons(event_id: int) -> list[tuple[str, str]]:
+    return [("Confirmar", f"confirmar:{event_id}"), ("Descartar", f"cancelar:{event_id}")]
+
+
+def handle_callback(client, query: dict, allowed_user_id: int) -> None:
+    """Handle a tap on Confirmar/Descartar with the same rules as the typed commands."""
+    message = query.get('message') or {}
+    chat = message.get('chat') or {}
+    if chat.get('type') != 'private' or (query.get('from') or {}).get('id') != allowed_user_id:
+        return
+    run_id = str(query.get("_fm_trace_run_id") or new_run_id("tg"))
+    match = re.fullmatch(r"(confirmar|cancelar):(\d{1,18})", str(query.get('data') or ''))
+    if match:
+        _resolve_event(client, int(chat['id']), match.group(1), match.group(2), run_id)
+    try:
+        client.finish_callback(query.get('id'), int(chat['id']), message.get('message_id'))
+    except RuntimeError as exc:
+        # Só visual: o registro já foi resolvido e um segundo toque não grava de novo.
+        print(f"Telegram button cleanup failed: {type(exc).__name__}", file=sys.stderr)
 
 
 def handle_message(client: TelegramClient, message: dict, allowed_user_id: int) -> None:
@@ -246,40 +318,9 @@ def handle_message(client: TelegramClient, message: dict, allowed_user_id: int) 
         _trace(run_id, "telegram", "help_response", "PASS", "help_command")
         client.send(chat['id'], _help_text())
         return
-    if text.startswith('/confirmar '):
-        event_id = None
-        try:
-            event_id = int(text.split(None, 1)[1])
-            with session() as conn:
-                summary = confirm_event(conn, event_id)
-            _trace(run_id, "ingestion", "confirm_record", "PASS", "user_confirmed",
-                   details={"record_id": event_id})
-            client.send(chat['id'], summary)
-        except (ValueError, TypeError) as exc:
-            _trace(run_id, "ingestion", "confirm_record", "BLOCKED", "confirmation_not_pending",
-                   details={"exception_type": type(exc).__name__})
-            client.send(chat['id'], str(exc))
-        except sqlite3.IntegrityError:
-            _trace(run_id, "ingestion", "confirm_record", "FAIL", "integrity_constraint",
-                   details={"record_id": event_id})
-            # A constraint failure must not poison Telegram polling forever.
-            if event_id is not None:
-                with session() as conn:
-                    mark_event_error(conn, event_id)
-            client.send(chat['id'], 'O registro violou uma regra de integridade e foi colocado em estado de erro. Nenhum dado foi salvo. Envie novamente com valores corrigidos.')
-        return
-    if text.startswith('/cancelar '):
-        try:
-            event_id = int(text.split(None, 1)[1])
-            with session() as conn:
-                reject_event(conn, event_id)
-            _trace(run_id, "ingestion", "reject_record", "PASS", "user_cancelled",
-                   details={"record_id": event_id})
-            client.send(chat['id'], f"Registro {event_id} cancelado. Nenhum dado fitness foi gravado.")
-        except (ValueError, TypeError) as exc:
-            _trace(run_id, "ingestion", "reject_record", "BLOCKED", "rejection_not_pending",
-                   details={"exception_type": type(exc).__name__})
-            client.send(chat['id'], str(exc))
+    if text.startswith(('/confirmar ', '/cancelar ')):
+        command, argument = text.split(None, 1)
+        _resolve_event(client, int(chat['id']), command[1:], argument, run_id)
         return
     if text.startswith('/perguntar '):
         question = text.split(None, 1)[1].strip()
@@ -329,7 +370,8 @@ def handle_message(client: TelegramClient, message: dict, allowed_user_id: int) 
         return
     _trace(run_id, "ingestion", "await_confirmation", "PASS", "explicit_confirmation_required",
            details={"record_id": event_id, "candidate_type": payload.get("type")})
-    client.send(chat['id'], f"Identifiquei:\n{_format_candidate(payload)}\n\nConfirma o registro? Envie /confirmar {event_id}. Para descartar: /cancelar {event_id}.")
+    client.send(chat['id'], f"Identifiquei:\n{_format_candidate(payload)}\n\nConfirma o registro? Toque em um botao ou envie /confirmar {event_id}. Para descartar: /cancelar {event_id}.",
+                buttons=_confirmation_buttons(event_id))
 
 
 def process_updates(client: TelegramClient, updates: list[dict], allowed_user_id: int, offset: int | None) -> int | None:
@@ -340,19 +382,22 @@ def process_updates(client: TelegramClient, updates: list[dict], allowed_user_id
     """
     for update in updates:
         update_id = int(update['update_id'])
+        query = update.get('callback_query')
         message = update.get('message')
         run_id = new_run_id("tg")
         try:
             if message:
                 # Pass an internal correlation ID without mutating the Telegram payload.
                 handle_message(client, {**message, "_fm_trace_run_id": run_id}, allowed_user_id)
+            elif query:
+                handle_callback(client, {**query, "_fm_trace_run_id": run_id}, allowed_user_id)
         except Exception as exc:
             # Do not log message contents, tokens, or health payloads.
             _trace(run_id, "telegram", "process_update", "FAIL", "handler_exception",
                    details={"exception_type": type(exc).__name__})
             print(f"Telegram update {update_id} failed: {type(exc).__name__}", file=sys.stderr)
-            sender = (message or {}).get('from') or {}
-            chat = (message or {}).get('chat') or {}
+            sender = (message or query or {}).get('from') or {}
+            chat = (message or (query or {}).get('message') or {}).get('chat') or {}
             if chat.get('type') == 'private' and sender.get('id') == allowed_user_id:
                 try:
                     client.send(chat['id'], 'Nao consegui processar esta mensagem. O erro foi isolado e as proximas mensagens continuarao sendo processadas.')
@@ -394,7 +439,7 @@ def main() -> int:
     retry_delay = 5
     while True:
         try:
-            polling_args = {'timeout': 25, 'limit': 50, 'allowed_updates': ['message']}
+            polling_args = {'timeout': 25, 'limit': 50, 'allowed_updates': ['message', 'callback_query']}
             if offset is not None:
                 polling_args['offset'] = offset
             updates = client.call('getUpdates', polling_args, timeout=40)
