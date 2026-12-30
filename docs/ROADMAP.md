@@ -1,5 +1,7 @@
 # Roadmap
 
+Status on 5.1.0-beta.10: set logging, workout completion, rest timer, custom exercise list and offline use are implemented in `academia_offline/`. Verified videos, ranked substitutions, and the Today and Progress screens are not. Next step: use the app in real workouts for 3 to 4 weeks before adding features.
+
 ## Beta 1 - Personal reliability
 - Stabilize the modular SQLite CLI and schema migration path.
 - Expand backup, encryption, restore, and retention tests.
@@ -39,7 +41,7 @@ Do not build multi-user cloud infrastructure or monetization before the single-u
 ## 5.1 — Multimodal input
 - Text and audio are equal input modes, both requiring preview and confirmation.
 - Telegram voice transcription is implemented as an optional local adapter.
-- PWA/mobile microphone capture, IndexedDB offline queue, and authenticated local API are specified but not yet implemented.
+- Browser microphone capture and an authenticated local API are specified but not yet implemented.
 - No cloud transcription or paid LLM is required for routine supported registrations.
 
 

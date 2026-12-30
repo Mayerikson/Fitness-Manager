@@ -72,7 +72,7 @@ The first beta is a single user. The public repository contains no personal prof
 
 
 ## Implementation status note
-The current beta implements local data capture and basic reporting. PWA screens, multi-user capabilities, autonomous LLM agents, scheduled backups, and Supabase sync remain roadmap items. Agent Markdown files are role instructions, not executable background agents.
+The current beta implements local data capture, basic reporting and an installable offline gym app (`academia_offline/`). The Today and Progress screens, multi-user capabilities, autonomous LLM agents, scheduled backups, and Supabase sync remain roadmap items. Agent Markdown files are role instructions, not executable background agents.
 
 ## Multimodal input and mobile roadmap
 

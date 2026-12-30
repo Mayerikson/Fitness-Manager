@@ -18,6 +18,8 @@ This repository is currently a personal beta and has no open-source license. Do 
 ```bash
 python -m unittest discover -s tests -v
 python scripts/audit_release.py .
+ruff check .
+node --test tests/js/*.test.js
 ```
 
 ## Pull request expectations

@@ -2,14 +2,16 @@
 
 ### Seu treinamento, sua alimentação e sua evolução — organizados por dados.
 
-**Versão:** `5.1.0-beta.9`  
+**Versão:** `5.1.0-beta.10`  
 **Idioma principal:** português brasileiro  
 **Arquitetura:** local-first, model-portable  
-**Estágio:** beta pessoal, com CLI e integração opcional ao Telegram
+**Estágio:** beta pessoal, com CLI, app de treino offline, tela no PC e Telegram opcional
 
-O Fitness Manager é um sistema pessoal para registrar e acompanhar musculação, alimentação, medidas corporais, recuperação e corrida de rua até 15 km. Os registros e cálculos básicos funcionam localmente, sem exigir conexão com uma LLM ou API paga.
+O Fitness Manager é um sistema pessoal para registrar e acompanhar musculação, alimentação, medidas corporais, recuperação e corrida de rua. Os registros e cálculos básicos funcionam localmente, sem exigir conexão com uma LLM ou API paga.
 
 > **Registrar. Confirmar. Acompanhar. Evoluir.**
+
+<img src="docs/images/modo-academia.png" alt="Modo Academia no celular, com último treino, cronômetro de descanso e registro de série" width="280">
 
 ## Estado real do projeto
 
@@ -22,12 +24,16 @@ O Fitness Manager é um sistema pessoal para registrar e acompanhar musculação
 - Cópia criptografada AES-256-GCM para pasta sincronizada do Google Drive, quando configurada com a dependência e senha necessárias.
 - Gateway Telegram opcional, com lista de remetentes autorizados, parser determinístico, confirmação antes de gravar e isolamento de falhas por mensagem.
 - Recebimento de áudio no Telegram e transcrição local opcional com faster-whisper; o áudio é temporário e a transcrição exige confirmação.
+- Modo Academia Offline: app instalável no celular, com registro e correção de séries, RIR, cronômetro e exportação.
+- Modo Academia no PC em Streamlit, no mesmo banco da CLI e do Telegram.
+- Sugestões de treino revisáveis, baseadas no histórico.
 - Workflows e instruções portáteis para hosts compatíveis com Agent Skills.
 - Testes automatizados e workflow de CI no GitHub Actions.
 
 ### Ainda não implementado
 
-- PWA, painel web em localhost e interface mobile.
+- Telas Hoje e Evolução.
+- Sincronização automática entre celular e PC; hoje a transferência é por arquivo.
 - Aplicativos nativos Android e iOS.
 - Captura de áudio pelo navegador ou aplicativo próprio.
 - Integração WhatsApp/WAHA.
@@ -114,6 +120,9 @@ minha cintura é 84 centímetros
 corri 4 quilômetros em 30 minutos
 fiz uma corrida de quatro quilômetros em trinta minutos
 fiz supino reto, três séries de doze repetições com vinte quilos.
+supino reto 3x12 20kg
+corrida 5 km em 30:15
+peso 72,4 kg ontem
 ```
 
 O parser normaliza acentos e pontuação periférica, reconhece números por extenso em campos numéricos e preserva o nome original do exercício. Mensagens não reconhecidas ou ambíguas não são gravadas como dados de saúde.
@@ -126,7 +135,7 @@ Inicie o gateway:
 python scripts/telegram_gateway.py
 ```
 
-O bot apresenta uma prévia e exige confirmação explícita antes de persistir. Telegram precisa de internet para transportar mensagens, mas o parsing e a gravação são locais e não consomem tokens de LLM.
+O bot apresenta uma prévia, com data, e só grava depois que você toca em **Confirmar** ou envia `/confirmar ID`. Telegram precisa de internet para transportar mensagens, mas o parsing e a gravação são locais e não consomem tokens de LLM.
 
 ### Transcrição local de áudio
 
@@ -160,7 +169,8 @@ Para sincronizar cópias com uma pasta do Google Drive, use a criptografia AES-2
 
 ```text
 Fitness-Manager/
-├── .github/workflows/       # CI
+├── .github/workflows/       # testes e publicação do app
+├── academia_offline/        # app de treino do celular
 ├── agents/                  # instruções especializadas
 ├── adapters/                # instalação por host
 ├── docs/                    # PRD, arquitetura, segurança e handoff
@@ -168,7 +178,8 @@ Fitness-Manager/
 ├── governance/              # módulos internos MODULE.md
 ├── references/              # proveniência e referências
 ├── scripts/                 # CLI, gateway e auditoria
-├── tests/                   # testes automatizados
+├── tests/                   # testes em Python e JavaScript
+├── ui_streamlit/            # Modo Academia no PC
 ├── workflows/               # procedimentos delimitados
 ├── SKILL.md                 # entrada portátil
 └── VERSION
@@ -179,10 +190,11 @@ Fitness-Manager/
 ```bash
 python -m unittest discover -s tests -v
 python scripts/audit_release.py .
-python scripts/fitness_manager.py --help
+ruff check .
+node --test tests/js/*.test.js
 ```
 
-O CI está configurado para Python 3.10–3.13. A aprovação local não substitui a execução do workflow remoto após o push.
+O CI está configurado para Python 3.10–3.13 e Node 22. Na `main`, o site só é publicado se os testes passarem. A aprovação local não substitui a execução do workflow remoto após o push.
 
 ## UX: três telas principais, não dezenas
 
@@ -192,7 +204,7 @@ A direção de experiência do usuário é responder a três perguntas:
 2. **Como executo e registro?** — modo Academia, com exercício atual, vídeo verificado, séries, cargas, substituições e entrada por texto/voz com confirmação.
 3. **Estou evoluindo?** — dashboard com peso, cintura, adesão, força, corridas e tendências.
 
-Essa é uma proposta de UX para o futuro PWA, não uma interface já implementada. Consulte `docs/UX-MVP.md`.
+O Modo Academia já existe, em versão inicial. As telas Hoje e Evolução ainda são proposta. Consulte `docs/UX-MVP.md`.
 
 ## Privacidade e segurança
 
@@ -210,48 +222,38 @@ O projeto ainda não selecionou uma licença open source. Consulte `LICENSE-STAT
 ## Roadmap
 
 1. Estabilizar parser, Telegram, persistência, testes e CI.
-2. Construir PWA mobile-first com as três telas essenciais.
-3. Adicionar modo academia e biblioteca de mídia verificada.
+2. Usar o Modo Academia em treinos reais por 3 a 4 semanas e corrigir o que atrapalhar.
+3. Construir as telas Hoje e Evolução e a biblioteca de mídia verificada.
 4. Validar com usuários beta e medir adesão/usabilidade.
 5. Avaliar sincronização multiusuário e monetização somente após validação.
 
 **Fitness Manager — sua evolução, documentada e orientada por dados.**
 
-
-### UX especificada nesta versão
-
-A especificação inclui uma tela contextual de conclusão do treino, com duração baseada em registros, distinção entre exercícios concluídos/parciais/não realizados, substituições e compartilhamento opcional com dados sensíveis ocultos por padrão. O PWA ainda não foi implementado.
-
-
 ## Continuidade do projeto
 
+Novo agente ou desenvolvedor? Leia primeiro o [handoff](docs/HANDOFF.md).
 
-Novo agente ou desenvolvedor?
-
-Leia primeiro o [(https://github.com/Mayerikson/Fitness-Manager/blob/main/Fitness-Manager-PROJECT-HANDOFF.md)].
-Ele contém o contexto, as decisões arquiteturais,
-o estado atual e o roadmap do Fitness Manager.
-
-## Piloto local do Modo Academia
-
-A interface em Streamlit abre três demonstrações públicas no YouTube. Você pode iniciar um treino de teste, registrar séries e reabrir o histórico. O piloto cria um SQLite separado em `academia-piloto/treinos.sqlite` dentro da pasta local do Fitness Manager. Use só dados fictícios.
-
-Abra o CMD na raiz do projeto e execute os comandos abaixo um por vez.
+## Modo Academia no PC
 
 ```cmd
 python -m pip install -r requirements-streamlit.txt
-python -m streamlit run ui_streamlit/app.py --server.address=0.0.0.0 --server.port=8501 --browser.gatherUsageStats=false
+python -m streamlit run ui_streamlit/app.py --server.address=127.0.0.1 --server.port=8501 --browser.gatherUsageStats=false
 ```
 
-Para testar no celular, mantenha o PC ligado e conecte ambos à mesma rede Wi-Fi privada. Use `ipconfig` no CMD para descobrir o IPv4 do PC e acesse `http://IP-DO-PC:8501` no navegador do celular. O endereço deve usar o IP encontrado, por exemplo `http://192.168.1.25:8501`. O piloto não exige login, portanto rode apenas em rede confiável e encerre com Ctrl+C após o teste.
+A tela registra séries, mostra o resumo do treino, calcula sugestões e importa os treinos do celular. Ela usa o banco principal, o mesmo da CLI e do Telegram, e não tem login: mantenha o endereço `127.0.0.1`. Para treinar com o celular, use o app offline abaixo.
 
-Inicie um treino, escolha um exercício, abra **Ver execução no YouTube**, volte, preencha repetições e carga e toque em **Salvar série**. Recarregue a tela e confira a série em **Séries registradas**. O navegador precisa alcançar o PC e os vídeos precisam de internet.
+### Se você usou o piloto antigo
 
-Após registrar pelo menos uma série, **Concluir treino** salva a conclusão e mostra séries, total de repetições e cargas por exercício. Selecione um treino concluído no histórico para rever o resumo. Treinos anteriores podem ser concluídos pela nova tela.
+O piloto gravava em um banco separado, com dados de teste. Nada é copiado automaticamente. Para listar e escolher os treinos reais:
+
+```bash
+python scripts/fitness_manager.py import-pilot
+python scripts/fitness_manager.py import-pilot --workout-id 14
+```
 
 ## Modo Academia Offline no celular
 
-O app instalável em `academia_offline/` guarda treinos no armazenamento do aparelho (IndexedDB). Depois da primeira abertura com internet, você pode iniciar e concluir um treino em modo avião, mesmo com o PC desligado. Os vídeos do piloto em Streamlit continuam sendo links para o YouTube. Este app offline salva as séries e o histórico de treinos.
+O app instalável em `academia_offline/` guarda treinos no armazenamento do aparelho (IndexedDB). Depois da primeira abertura com internet, você pode iniciar e concluir um treino em modo avião, mesmo com o PC desligado. A lista de exercícios é editável, o RIR é opcional e o cronômetro de descanso começa ao salvar uma série. Ele vibra no fim apenas com o app aberto e em aparelhos que permitem vibração.
 
 ### Publicar o app de treino
 
@@ -259,24 +261,22 @@ O app instalável em `academia_offline/` guarda treinos no armazenamento do apar
 2. No GitHub, abra **Settings → Pages** e selecione **GitHub Actions** em **Source**.
 3. Abra **Actions → Publicar Modo Academia Offline → Run workflow** e escolha a branch padrão. Confira a URL HTTPS exibida pelo deploy. O fluxo publica somente a pasta `academia_offline/`. Se o repositório já publica um site pelo Pages, use outro repositório para essa publicação para preservar o site existente.
 
+### Atualizar o app
+
+Depois da publicação, abra o app com internet, espere alguns segundos, feche e abra de novo. Se a tela antiga continuar, repita uma vez. Os treinos salvos são mantidos.
+
 ### Testar sem internet
 
 1. Abra a URL HTTPS no celular com internet. Aguarde **Disponível offline**. Se quiser instalar, use **Instalar app** no Chrome ou **Compartilhar → Adicionar à Tela de Início** no Safari. Abra pelo ícone uma vez com internet e espere a mesma mensagem antes de gravar os treinos.
-2. Ative o modo avião. Abra o app, inicie um treino fictício, salve uma série e feche o app. Reabra e confira se o treino continua lá. Conclua o treino e toque em **Exportar este treino**. Para exportar o histórico concluído inteiro, use **Exportar concluídos**.
-3. Transfira o arquivo JSON para o PC por um meio privado. No Streamlit desta versão, abra **Importar treinos do celular**, selecione o arquivo e clique em **Importar**. Confira o número de treino que apareceu e abra seu resumo. Para o teste de duplicata, importe novamente o mesmo arquivo. O app deve contar aquele treino como já importado sem criar outra sessão.
+2. Ative o modo avião. Abra o app, inicie um treino fictício, salve uma série e feche o app. Reabra e confira se o treino continua lá. Use **Editar** e **Excluir** para corrigir séries. Conclua o treino e toque em **Exportar este treino**. Para exportar o histórico concluído inteiro, use **Exportar concluídos**.
+3. Transfira o arquivo JSON para o PC por um meio privado. No Streamlit desta versão, abra **Importar treinos do celular**, selecione o arquivo e clique em **Importar**. Confira o número de treino que apareceu e abra seu resumo. Para o teste de duplicata, importe novamente o mesmo arquivo. O app deve contar aquele treino como já importado sem criar outra sessão. Se algum treino for recusado, a tela diz qual e por quê; no celular, use **Corrigir treino** e exporte de novo. Um treino já importado não é substituído no PC.
 4. Guarde a exportação como cópia dos treinos. Limpar os dados do navegador ou do app pode apagar os registros locais. A transferência do JSON e a importação são manuais.
 
 Para testar a tela offline no PC antes de publicar, abra o CMD na raiz do projeto e execute `python -m http.server 8080 --bind 127.0.0.1 --directory academia_offline`. Abra `http://localhost:8080/` no navegador. O endereço HTTP de rede usado pelo Streamlit não prepara o cache offline no celular. Use a URL HTTPS do app para esse teste.
 
-Para abrir o importador no PC, execute `python -m streamlit run ui_streamlit/app.py --server.address=127.0.0.1 --server.port=8501 --browser.gatherUsageStats=false` na raiz desta versão. O importador grava no mesmo SQLite do piloto, usando uma transação por arquivo.
+## Registro operacional
 
-
-### Operational trace
-
-Use `python scripts/fitness_manager.py trace --limit 50` to inspect recent metadata-only execution events, or `python scripts/fitness_manager.py trace --run-id <id>` to follow one Telegram operation. The trace excludes raw messages, transcripts, prompts, sender identifiers, and health payloads. It complements (and does not replace) the ingestion queue and domain audit log.
-
-See [`docs/OBSERVABILITY.md`](docs/OBSERVABILITY.md) for trace commands, event semantics, privacy exclusions, and execution bounds.
-
+`python scripts/fitness_manager.py trace --limit 50` mostra os eventos recentes sem mensagens, transcrições nem dados de saúde. Consulte [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md).
 
 ## Personalização de treino
 
@@ -290,7 +290,6 @@ propostas revisáveis, não prescrições automáticas. Consulte
 Os contratos versionados de séries e eventos estão em
 [docs/DATA-CONTRACTS.md](docs/DATA-CONTRACTS.md). A camada de domínio valida
 séries antes de gravar e o SQLite mantém as constraints.
-
 
 ## Engenharia e execução limitada
 

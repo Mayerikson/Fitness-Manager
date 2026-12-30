@@ -38,7 +38,7 @@ Para cada verificação, informe:
 - **Evidência** — arquivo e linha, nome do teste, comando executado e resultado observado, conforme aplicável. Identifique separadamente as conclusões de leitura de código.
 - **Impacto e próxima ação** — descreva o efeito concreto e a menor correção ou verificação necessária.
 
-Antes de iniciar a revisão, leia o [handoff](../Fitness-Manager-PROJECT-HANDOFF.md) e confirme no código e nos testes o que for relevante para o diff. Em cada entrega relevante, o agente responsável atualiza o handoff no mesmo commit com:
+Antes de iniciar a revisão, leia o [handoff](../docs/HANDOFF.md) e confirme no código e nos testes o que for relevante para o diff. Em cada entrega relevante, o agente responsável atualiza o handoff no mesmo commit com:
 
 - O que mudou e por quê.
 - O que foi verificado, com o comando executado e o resultado observado quando houver teste.
