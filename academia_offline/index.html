@@ -8,6 +8,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="stylesheet" href="./style.css">
+  <script src="./core.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -21,31 +22,73 @@
       <button id="new" type="button">Iniciar treino</button>
       <button id="export" class="secondary" type="button" disabled>Exportar concluídos</button>
     </div>
+    <p id="backup" hidden></p>
     <p id="notice" role="status" hidden></p>
+    <div id="rest-bar" hidden>
+      <strong id="rest-left" role="timer"></strong>
+      <button id="rest-stop" class="secondary" type="button">Parar</button>
+    </div>
     <section id="workout" aria-labelledby="title" hidden>
       <h2 id="title">Treino</h2>
       <label for="history">Treinos no celular</label>
       <select id="history"></select>
       <form id="set-form">
+        <h3 id="edit-title" hidden>Editar série</h3>
         <label for="exercise">Exercício</label>
         <select id="exercise"></select>
+        <p id="previous" hidden></p>
         <div class="fields">
           <div>
             <label for="reps">Repetições</label>
-            <input id="reps" type="number" inputmode="numeric" required min="1" max="999" value="10">
+            <input id="reps" type="number" inputmode="numeric" required min="1" max="300" value="10">
           </div>
           <div>
             <label for="load">Carga total (kg)</label>
             <input id="load" type="text" inputmode="decimal" required maxlength="8" value="0">
           </div>
+          <div>
+            <label for="rir">Repetições em reserva (RIR)</label>
+            <select id="rir" aria-describedby="rir-help">
+              <option value="">Não sei</option>
+              <option value="0">0 (falha)</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5 ou mais</option>
+            </select>
+          </div>
+          <div>
+            <label for="rest">Descanso</label>
+            <select id="rest">
+              <option value="0">Sem cronômetro</option>
+              <option value="60">1 min</option>
+              <option value="90">1 min 30 s</option>
+              <option value="120">2 min</option>
+              <option value="180">3 min</option>
+            </select>
+          </div>
         </div>
-        <button type="submit">Salvar série</button>
+        <p id="rir-help" class="help">RIR é quantas repetições você ainda conseguiria fazer. O PC usa esse dado para sugerir progressão.</p>
+        <button id="save-set" type="submit">Salvar série</button>
+        <button id="cancel-edit" class="secondary" type="button" hidden>Cancelar edição</button>
+        <button id="repeat" class="secondary" type="button" hidden>Repetir última série</button>
       </form>
+      <details id="catalog">
+        <summary>Editar lista de exercícios</summary>
+        <form id="exercise-form">
+          <label for="new-exercise">Novo exercício</label>
+          <input id="new-exercise" type="text" required autocomplete="off">
+          <button type="submit" class="secondary">Adicionar à lista</button>
+          <button id="remove-exercise" class="danger" type="button">Tirar da lista o exercício selecionado</button>
+        </form>
+      </details>
       <h3>Séries registradas</h3>
       <p id="empty">Nenhuma série registrada.</p>
       <ul id="entries"></ul>
       <button id="finish" class="secondary" type="button">Concluir treino</button>
       <button id="export-one" class="secondary" type="button" hidden>Exportar este treino</button>
+      <button id="reopen" class="secondary" type="button" hidden>Corrigir treino</button>
     </section>
   </main>
 </body>

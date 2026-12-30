@@ -1,0 +1,56 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const core = require("../../academia_offline/core.js");
+
+const set = (values) => core.parseSet({exercise: "Supino", reps: 10, load: "20", rir: "", ...values});
+const workout = (id, day, entries, completed = true) => ({id, date: day, createdAt: `${day}T10:00:00.000Z`,
+    completedAt: completed ? `${day}T11:00:00.000Z` : null, entries});
+
+test("parseSet aceita vírgula e só grava RIR informado", () => {
+    assert.deepEqual(set({load: " 12,5 "}), {exercise: "Supino", reps: 10, loadKg: 12.5});
+    assert.equal(set({rir: "0"}).rir, 0);
+});
+
+test("parseSet recusa valores que o PC também recusa", () => {
+    for (const bad of [{reps: 0}, {reps: 301}, {reps: NaN}, {reps: 1.5}, {load: "1001"}, {load: "-1"},
+        {load: ""}, {load: "1,234"}, {exercise: ""}]) {
+        assert.throws(() => set(bad), core.GymError, JSON.stringify(bad));
+    }
+    assert.equal(set({reps: 300, load: "1000"}).loadKg, 1000);
+});
+
+test("addExercise não duplica nomes com maiúsculas diferentes", () => {
+    const added = core.addExercise(["Supino"], "  Leg   press ");
+    assert.deepEqual(added, {name: "Leg press", catalog: ["Supino", "Leg press"]});
+    assert.equal(core.addExercise(added.catalog, "leg PRESS").catalog.length, 2);
+    assert.throws(() => core.addExercise([], "  "), core.GymError);
+});
+
+test("previousSets usa o treino concluído mais recente com o exercício", () => {
+    const entry = (reps) => ({exercise: "Supino", reps, loadKg: 20});
+    const workouts = [workout("a", "2026-12-01", [entry(8)]), workout("b", "2026-12-05", [entry(10)]),
+        workout("c", "2026-12-07", [entry(12)], false),
+        workout("d", "2026-12-08", [{exercise: "Remada", reps: 9, loadKg: 1}])];
+    assert.deepEqual(core.previousSets(workouts, "Supino", "d"), {date: "2026-12-05", entries: [entry(10)]});
+    assert.equal(core.previousSets(workouts, "Agachamento", "d"), undefined);
+});
+
+test("repeatLast não inventa o RIR da nova série", () => {
+    assert.deepEqual(core.repeatLast([set({rir: "2"})]), set({}));
+    assert.throws(() => core.repeatLast([]), core.GymError);
+});
+
+test("exportação leva só treinos concluídos e campos do contrato", () => {
+    const all = [{...workout("a", "2026-12-01", [set({})]), exportedAt: "x"}, workout("b", "2026-12-02", [], false),
+        workout("c", "2026-12-03", [set({})])];
+    assert.equal(core.pendingExport(all), 1);
+    const file = core.exportDocument(core.exportable(all));
+    assert.equal(file.version, 2);
+    assert.deepEqual(Object.keys(file.workouts[0]), ["id", "date", "completedAt", "entries"]);
+    assert.deepEqual(core.exportable(all, "c").map((item) => item.id), ["c"]);
+});
+
+test("formatClock nunca fica negativo", () => {
+    assert.equal(core.formatClock(90000), "1:30");
+    assert.equal(core.formatClock(-5), "0:00");
+});

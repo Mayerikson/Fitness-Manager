@@ -1,9 +1,11 @@
 const cachePrefix = `fitness-manager-academia:${self.registration.scope}:`;
-const cacheName = `${cachePrefix}v1`;
-const shell = ["./index.html", "./app.js", "./style.css", "./manifest.webmanifest",
+const cacheName = `${cachePrefix}v3`;
+const shell = ["./index.html", "./core.js", "./app.js", "./style.css", "./manifest.webmanifest",
     "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
+    // A página já carregou todos os arquivos; a versão nova vale na próxima abertura.
+    self.skipWaiting();
     event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(
         shell.map((path) => new Request(new URL(path, self.registration.scope), {cache: "reload"}))
     )));
