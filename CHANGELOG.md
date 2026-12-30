@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.1.0-beta.17 — conte como você está, com IA opcional
+
+- Campo de texto livre na tela de treino. O Gemini transforma o relato em cansaço, sono e regiões com dor; a pessoa confere antes de salvar.
+- A IA não decide o treino: as regras de `coach.py` continuam decidindo. Sinais de alerta são reconhecidos mesmo que a IA falhe.
+- Desligado por padrão. Liga com a seção `[gemini]` nos Secrets do Streamlit.
+
 ## 5.1.0-beta.16 — o treino do dia ouve você
 
 - "Como você está hoje?" na tela de treino. A resposta muda o treino: completo, mais leve, curto ou descanso.
