@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 from pathlib import Path
 import tempfile
 
@@ -40,7 +41,7 @@ class TrainingRecommendationTests(unittest.TestCase):
             for day in ("2026-11-20", "2026-11-27"):
                 sid = create_workout(conn, "A", performed_at=day)
                 add_workout_entry(conn, sid, "Supino", 3, 12, load_kg=20, rir=3)
-            result = suggest_training(conn, exercise="Supino", training_status="regular")
+            result = suggest_training(conn, exercise="Supino", training_status="regular", today=date(2026, 11, 30))
             self.assertEqual(result["status"], "PROGRESSION_CANDIDATE")
             self.assertEqual(result["plan"]["load_kg"], 20)
             decision_id = save_suggestion(conn, result)
@@ -52,8 +53,24 @@ class TrainingRecommendationTests(unittest.TestCase):
             for day in ("2026-11-20", "2026-11-27"):
                 sid = create_workout(conn, "A", performed_at=day)
                 add_workout_entry(conn, sid, "Supino", 3, 10, load_kg=20, rir=None)
-            result = suggest_training(conn, exercise="Supino", training_status="regular")
+            result = suggest_training(conn, exercise="Supino", training_status="regular", today=date(2026, 11, 30))
             self.assertEqual(result["status"], "MAINTAIN_AND_OBSERVE")
+    def test_many_sets_per_session_do_not_hide_the_previous_session(self):
+        with session(self.db) as conn:
+            for day in ("2026-11-20", "2026-11-27"):
+                sid = create_workout(conn, "A", performed_at=day)
+                for _ in range(12):
+                    add_workout_entry(conn, sid, "Supino", 1, 12, load_kg=20, rir=3)
+            result = suggest_training(conn, exercise="Supino", training_status="regular", today=date(2026, 11, 30))
+            self.assertEqual((result["status"], result["history_sessions"]), ("PROGRESSION_CANDIDATE", 2))
+
+    def test_four_weeks_without_training_becomes_a_conservative_return(self):
+        with session(self.db) as conn:
+            sid = create_workout(conn, "A", performed_at="2026-11-27")
+            add_workout_entry(conn, sid, "Supino", 3, 12, load_kg=20, rir=3)
+            result = suggest_training(conn, exercise="Supino", training_status="regular", today=date(2026, 12, 25))
+            self.assertEqual(result["status"], "CONSERVATIVE_RETURN")
+
 
 if __name__ == "__main__":
     unittest.main()

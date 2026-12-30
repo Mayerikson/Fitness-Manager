@@ -1,4 +1,3 @@
-import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -64,8 +63,54 @@ class IngestionTests(unittest.TestCase):
         self.assertIsNotNone(payload)
         self.assertEqual(payload["exercise"], "rosca com um braco")
 
-    def test_run_scope_rejects_over_15_km(self):
-        self.assertIsNone(parse_message('corrida 16 km em 90 min'))
+    def test_run_durations(self):
+        for phrase, km, minutes in [
+            ("corrida 16 km em 90 min", 16, 90), ("corrida 5 km em 30:15", 5, 30.25),
+            ("corri 21 km em 2 horas", 21, 120), ("corri 21 km em 1:45", 21, 105),
+            ("corri 21,1 km em 1:45:30", 21.1, 105.5), ("corri 10 km em 1h05", 10, 65),
+            ("corri dez quilômetros em uma hora e meia", 10, 90),
+            ("corri 10 km em 1 hora e 10 minutos", 10, 70),
+        ]:
+            with self.subTest(phrase=phrase):
+                payload = parse_message(phrase)
+                self.assertEqual((payload["distance_km"], payload["duration_min"]), (km, minutes))
+        for phrase in ("corrida 201 km em 900 min", "corrida 5 km em 30:75", "corri 5 km em 0 min"):
+            self.assertIsNone(parse_message(phrase), phrase)
+
+    def test_short_gym_notation(self):
+        for phrase, exercise, load in [
+            ("supino reto 3x12 20kg", "supino reto", 20), ("Fiz Elevação Pélvica 3 x 12 com 62,5 kg.", "Elevação Pélvica", 62.5),
+            ("Supino 45 graus, 3x12, 20 quilos", "Supino 45 graus", 20),
+        ]:
+            with self.subTest(phrase=phrase):
+                payload = parse_message(phrase)
+                self.assertEqual((payload["exercise"], payload["sets"], payload["reps"], payload["load_kg"]),
+                                 (exercise, 3, 12, load))
+        for phrase in ("não fiz supino 3x12 20kg", "posso fazer supino 3x12 20kg?", "amanhã supino 3x12 20kg",
+                       "supino 3x12 20kg, agachamento 3x10 40kg", "supino 3x12", "supino 3x12 2000kg", "supino 0x12 20kg"):
+            self.assertIsNone(parse_message(phrase), phrase)
+
+    def test_relative_days(self):
+        from datetime import date, timedelta
+        for phrase, days in [("peso 72,4 kg ontem", 1), ("ontem pesei 72 kg", 1), ("anteontem corri 4 km em 30 min", 2),
+                             ("Fiz Supino 3x12 com 20kg ontem", 1), ("hoje peso 72 kg", 0)]:
+            with self.subTest(phrase=phrase):
+                self.assertEqual(parse_message(phrase)["date"], (date.today() - timedelta(days=days)).isoformat())
+        self.assertEqual(parse_message("ontem fiz Supino 3x12 com 20kg")["exercise"], "Supino")
+        self.assertIsNone(parse_message("hoje peso 72 kg ontem"))
+        self.assertIsNone(parse_message("ontem"))
+
+    def test_exercises_of_the_same_day_share_one_session(self):
+        with session(self.db) as conn:
+            for number, text in enumerate(["supino 3x12 20kg", "remada 3x12 30kg", "treino B;Agachamento;3;10;40"]):
+                event, _ = create_inbound_event(conn, source="telegram", external_event_id=f"s{number}", sender_id="1",
+                                                chat_id="1", message_text=text, payload=parse_message(text))
+                confirm_event(conn, event)
+            rows = conn.execute("SELECT session_name,COUNT(*) FROM workout_sessions s JOIN workout_entries e"
+                                " ON e.session_id=s.id GROUP BY s.id ORDER BY s.id").fetchall()
+        self.assertEqual([tuple(row) for row in rows], [("livre", 2), ("B", 1)])
+
+    def test_basic_run(self):
         self.assertEqual(parse_message('corrida 4 km em 42 min')['distance_km'], 4.0)
 
     def test_ambiguous_message_is_not_parsed(self):

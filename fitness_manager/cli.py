@@ -6,10 +6,11 @@ import json
 import os
 import sqlite3
 import sys
-from datetime import date, datetime, timezone
+from datetime import date
 from pathlib import Path
 
 from .db import APP_DIR, DB_PATH, initialize, session
+from .gym_pilot import import_pilot, list_workouts
 from .storage import create_backup, maybe_encrypt_for_drive, restore_backup
 from .workouts import add_workout_entry, create_workout
 from .training_recommendations import save_suggestion, suggest_training
@@ -34,13 +35,12 @@ def _read_config() -> dict:
         return {}
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        raise RuntimeError(f"Invalid configuration file: {path}")
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Invalid configuration file: {path}") from exc
 
 
 def _connect_ready() -> sqlite3.Connection:
-    if not DB_PATH.exists():
-        initialize()
+    initialize()  # cria o banco ou aplica migrações pendentes
     return session()
 
 
@@ -276,6 +276,23 @@ def cmd_restore(args) -> int:
 
 
 
+def cmd_import_pilot(args) -> int:
+    pilot = Path(args.source).expanduser() if args.source else APP_DIR / "academia-piloto" / "treinos.sqlite"
+    if not pilot.is_file():
+        raise ValueError(f"Banco do piloto não encontrado: {pilot}")
+    initialize()
+    initialize(pilot)
+    if not args.all and not args.workout_id:
+        with session(pilot) as conn:
+            for row in list_workouts(conn):
+                print(f"#{row['id']} | {row['performed_at']} | {'concluído' if row['completed_at'] else 'em aberto'}")
+        print("Nada foi copiado. Use --workout-id N (repetível) ou --all para escolher.")
+        return 0
+    copied, skipped = import_pilot(DB_PATH, pilot, None if args.all else args.workout_id)
+    print(f"Treinos copiados do piloto: {copied}. Já existentes: {skipped}.")
+    return 0
+
+
 def cmd_training_plan(args) -> int:
     with _connect_ready() as conn:
         suggestion = suggest_training(
@@ -362,7 +379,7 @@ def build_parser() -> argparse.ArgumentParser:
     workout.add_argument("--notes")
     workout.set_defaults(func=cmd_workout)
 
-    run = sub.add_parser("run", help="Record a run up to 15 km")
+    run = sub.add_parser("run", help="Record a run")
     run.add_argument("--date", type=_date)
     run.add_argument("--distance-km", type=float, required=True)
     run.add_argument("--duration-min", type=float, required=True)
@@ -402,6 +419,11 @@ def build_parser() -> argparse.ArgumentParser:
     drive = sub.add_parser("configure-drive", help="Configure an existing local Google Drive sync folder")
     drive.add_argument("--path", required=True)
     drive.set_defaults(func=cmd_configure_drive)
+    pilot = sub.add_parser("import-pilot", help="List or copy workouts from the old isolated pilot database")
+    pilot.add_argument("--source", help="Pilot SQLite path (default: academia-piloto/treinos.sqlite)")
+    pilot.add_argument("--workout-id", type=int, action="append")
+    pilot.add_argument("--all", action="store_true", help="Copy every workout, including test ones")
+    pilot.set_defaults(func=cmd_import_pilot)
     training = sub.add_parser("training-plan", help="Suggest an individualized, reviewable training starting point")
     training.add_argument("--exercise", required=True)
     training.add_argument("--training-status", required=True, choices=["new", "returning", "regular"])

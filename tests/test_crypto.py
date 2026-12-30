@@ -23,7 +23,7 @@ class CryptoTests(unittest.TestCase):
             tampered = bytearray(encrypted.read_bytes())
             tampered[-1] ^= 1
             encrypted.write_bytes(tampered)
-            with self.assertRaises(Exception):
+            with self.assertRaises(Exception):  # noqa: B017
                 decrypt_file(encrypted, restored, "test-passphrase-not-for-production")
 
 

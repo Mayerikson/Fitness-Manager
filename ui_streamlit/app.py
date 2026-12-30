@@ -1,4 +1,4 @@
-"""Piloto local de registro de séries com dados de teste."""
+"""Modo Academia no PC: usa o mesmo SQLite da CLI e do Telegram."""
 
 from pathlib import Path
 import sqlite3
@@ -9,10 +9,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import streamlit as st
 
-from fitness_manager.db import APP_DIR, session
+from fitness_manager.contracts import MAX_LOAD_KG, MAX_REPS
+from fitness_manager.db import initialize, session
 from fitness_manager.gym_import import MAX_FILE_BYTES, import_workouts
 from fitness_manager.gym_pilot import (
-    complete_workout, initialize_pilot, list_entries, list_workouts, save_set, summarize,
+    complete_workout, known_exercises, list_entries, list_workouts, save_set, summarize,
 )
 from fitness_manager.workouts import create_workout
 from fitness_manager.training_recommendations import save_suggestion, suggest_training
@@ -21,6 +22,15 @@ EXERCISES = {
     "Supino reto com barra": "https://youtu.be/EZMYCLKuGow",
     "Remada curvada com barra, pegada pronada": "https://youtu.be/TfxJMertfsw",
     "Agachamento livre": "https://youtu.be/zgk71dUUt0Y",
+}
+
+
+OTHER = "Outro exercício…"
+STATUS_LABELS = {
+    "CONSERVATIVE_RETURN": "Retorno conservador",
+    "NEEDS_BASELINE": "Estabelecer referência",
+    "PROGRESSION_CANDIDATE": "Pode testar uma progressão",
+    "MAINTAIN_AND_OBSERVE": "Manter e observar",
 }
 
 
@@ -42,7 +52,7 @@ def render_import(db_path):
             st.warning("O arquivo deve ter até 2 MB.")
             return
         try:
-            ids, duplicates = import_workouts(db_path, uploaded.getvalue())
+            ids, duplicates, rejected = import_workouts(db_path, uploaded.getvalue())
         except ValueError as exc:
             st.warning(str(exc))
         except sqlite3.Error:
@@ -52,30 +62,33 @@ def render_import(db_path):
                 st.session_state.active_workout = ids[-1]
                 labels = ", ".join(f"#{workout_id}" for workout_id in ids)
                 st.success(f"Treinos importados ({len(ids)}): {labels}. Já importados: {duplicates}.")
-            else:
+            elif duplicates:
                 st.info(f"Treinos já importados: {duplicates}.")
+            if rejected:
+                st.warning("Estes treinos não foram importados:\n\n" + "\n".join(f"- {item}" for item in rejected))
 
 
 def render(db_path):
     st.set_page_config(page_title="Modo Academia · Fitness Manager", layout="centered")
     st.title("Modo Academia")
-    st.caption("Piloto local. Use dados fictícios. Os vídeos abrem no YouTube.")
+    st.caption("Os treinos ficam no banco local do Fitness Manager, junto com os da CLI e do Telegram. Os vídeos abrem no YouTube.")
     render_import(db_path)
     with session(db_path) as conn:
         workouts = {row["id"]: row for row in list_workouts(conn)}
+        logged = known_exercises(conn)
     if st.session_state.get("active_workout") not in workouts:
         st.session_state.active_workout = next(iter(workouts), None)
     if st.button("Iniciar novo treino"):
         try:
             with session(db_path) as conn:
-                workout_id = create_workout(conn, "Treino piloto")
+                workout_id = create_workout(conn, "Academia")
             st.session_state.active_workout = workout_id
             st.rerun()
         except sqlite3.Error:
-            st.error("O treino não foi iniciado. Verifique o banco do piloto e tente de novo.")
+            st.error("O treino não foi iniciado. Verifique o banco local e tente de novo.")
 
     labels = {
-        row["id"]: f"Treino #{row['id']} · {row['performed_at']}"
+        row["id"]: f"Treino #{row['id']} · {row['performed_at']} · {row['session_name']}"
         + (" · Concluído" if row["completed_at"] else "")
         for row in workouts.values()
     }
@@ -88,8 +101,15 @@ def render(db_path):
     if completed:
         st.success("Treino concluído.")
     else:
-        exercise = st.selectbox("Exercício", list(EXERCISES))
-        st.link_button("Ver execução no YouTube", EXERCISES[exercise])
+        known = {name.casefold() for name in EXERCISES}
+        options = [*EXERCISES, *(name for name in logged if name.casefold() not in known), OTHER]
+        exercise = st.selectbox("Exercício", options)
+        if exercise == OTHER:
+            exercise = st.text_input("Nome do exercício", max_chars=100).strip()
+            if not exercise:
+                st.info("Digite o nome do exercício para registrar séries.")
+        if exercise in EXERCISES:
+            st.link_button("Ver execução no YouTube", EXERCISES[exercise])
 
         with st.expander("Recomendação personalizada", expanded=True):
             training_status = st.selectbox(
@@ -107,7 +127,7 @@ def render(db_path):
             pain_or_symptoms = st.checkbox("Estou com dor ou algum sintoma que afeta o treino")
             suggestion_context = (exercise, training_status, goal, int(days_off) if days_off is not None else None,
                                   pain_or_symptoms)
-            if st.button("Calcular sugestão", key="suggest_training"):
+            if st.button("Calcular sugestão", key="suggest_training", disabled=not exercise):
                 with session(db_path) as conn:
                     suggestion = suggest_training(
                         conn, exercise=exercise, training_status=training_status, goal=goal,
@@ -121,7 +141,7 @@ def render(db_path):
                 if suggestion["status"] == "BLOCKED":
                     st.warning(suggestion["reason"])
                 else:
-                    st.write(f"**{suggestion['status']}**")
+                    st.write(f"**{STATUS_LABELS[suggestion['status']]}**")
                     st.write(f"Séries: {suggestion['plan']['sets']} · Repetições: {suggestion['plan']['reps']}")
                     st.write(f"Esforço: {suggestion['plan']['intensity']}")
                     st.write(suggestion["plan"]["load_selection"])
@@ -133,18 +153,19 @@ def render(db_path):
                         st.success(f"Proposta registrada para revisão (decisão #{decision_id}).")
 
         with st.form("register_set"):
-            reps = st.number_input("Repetições", min_value=1, value=10, step=1)
-            load = st.number_input("Carga total (kg)", min_value=0.0, value=0.0, step=0.5)
-            rir_unknown = st.checkbox("Não sei estimar repetições em reserva (RIR)")
-            rir = None if rir_unknown else st.number_input("Repetições em reserva (RIR)", min_value=0.0, max_value=10.0, value=3.0, step=0.5)
-            save = st.form_submit_button("Salvar série", type="primary")
+            reps = st.number_input("Repetições", min_value=1, max_value=MAX_REPS, value=10, step=1)
+            load = st.number_input("Carga total (kg)", min_value=0.0, max_value=float(MAX_LOAD_KG), value=0.0, step=0.5)
+            rir = st.number_input("Repetições em reserva (RIR)", min_value=0.0, max_value=10.0, value=None, step=0.5,
+                                  placeholder="Deixe vazio se não souber",
+                                  help="Quantas repetições você ainda conseguiria fazer.")
+            save = st.form_submit_button("Salvar série", type="primary", disabled=not exercise)
         if save:
             try:
                 save_set(db_path, workout_id, exercise, reps, load, rir=rir)
             except ValueError as exc:
                 st.warning(str(exc))
             except sqlite3.Error:
-                st.error("A série não foi salva. Verifique o banco do piloto e tente de novo.")
+                st.error("A série não foi salva. Verifique o banco local e tente de novo.")
             else:
                 st.success("Série salva.")
 
@@ -175,8 +196,8 @@ def render(db_path):
 
 if __name__ == "__main__":
     try:
-        pilot_db = initialize_pilot(APP_DIR / "academia-piloto" / "treinos.sqlite")
+        database = initialize()
     except (OSError, RuntimeError, sqlite3.Error):
-        st.error("Não foi possível abrir o banco do piloto. Verifique as permissões da pasta local.")
+        st.error("Não foi possível abrir o banco local. Verifique as permissões da pasta local.")
         st.stop()
-    render(pilot_db)
+    render(database)

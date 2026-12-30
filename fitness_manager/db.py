@@ -10,7 +10,7 @@ from typing import Optional
 APP_DIR = Path(os.environ.get("FITNESS_MANAGER_HOME", Path.home() / ".fitness-manager")).expanduser()
 DB_PATH = Path(os.environ.get("FITNESS_MANAGER_DB", APP_DIR / "fitness_manager.sqlite")).expanduser()
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 SCHEMA = r"""
 CREATE TABLE IF NOT EXISTS profile (
@@ -76,10 +76,20 @@ CREATE TABLE IF NOT EXISTS workout_entries (
 );
 CREATE INDEX IF NOT EXISTS idx_workout_entries_session ON workout_entries(session_id);
 
+CREATE TABLE IF NOT EXISTS gym_workout_completions (
+    session_id INTEGER PRIMARY KEY REFERENCES workout_sessions(id),
+    completed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE IF NOT EXISTS gym_offline_imports (
+    source_id TEXT PRIMARY KEY,
+    session_id INTEGER NOT NULL UNIQUE REFERENCES workout_sessions(id),
+    content_hash TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     performed_at TEXT NOT NULL,
-    distance_km REAL NOT NULL CHECK(distance_km > 0 AND distance_km <= 15),
+    distance_km REAL NOT NULL CHECK(distance_km > 0 AND distance_km <= 200),
     duration_sec INTEGER NOT NULL CHECK(duration_sec > 0),
     pace_sec_per_km REAL NOT NULL CHECK(pace_sec_per_km > 0),
     rpe REAL CHECK(rpe IS NULL OR (rpe >= 1 AND rpe <= 10)),
@@ -201,9 +211,6 @@ END;
 CREATE TRIGGER IF NOT EXISTS audit_integration_events_update AFTER UPDATE ON integration_events BEGIN
   INSERT INTO audit_log(table_name,action,record_id) VALUES('integration_events','STATUS',NEW.id);
 END;
-CREATE TRIGGER IF NOT EXISTS audit_checkins_insert AFTER INSERT ON checkins BEGIN
-  INSERT INTO audit_log(table_name,action,record_id) VALUES('checkins','INSERT',NEW.id);
-END;
 
 -- Historical event records are append-only. Corrections are new records with notes.
 CREATE TRIGGER IF NOT EXISTS immutable_measurements_update BEFORE UPDATE ON measurements BEGIN SELECT RAISE(ABORT,'measurements are append-only'); END;
@@ -223,6 +230,23 @@ CREATE TRIGGER IF NOT EXISTS immutable_decisions_delete BEFORE DELETE ON plan_de
 CREATE TRIGGER IF NOT EXISTS immutable_audit_update BEFORE UPDATE ON audit_log BEGIN SELECT RAISE(ABORT,'audit log is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS immutable_audit_delete BEFORE DELETE ON audit_log BEGIN SELECT RAISE(ABORT,'audit log is append-only'); END;
 """
+
+
+# v3 -> v4: o limite de 15 km era uma meta, não uma regra de registro. O SQLite não
+# altera CHECK em tabela existente, então a tabela é recriada com os mesmos dados.
+_RUNS_COLUMNS = ("id,performed_at,distance_km,duration_sec,pace_sec_per_km,rpe,avg_hr,"
+                 "terrain,symptoms,notes,created_at")
+
+
+def _runs_migration() -> str:
+    start = SCHEMA.index("CREATE TABLE IF NOT EXISTS runs (")
+    create = SCHEMA[start:SCHEMA.index(");\n", start) + 3]
+    return f"""BEGIN IMMEDIATE;
+ALTER TABLE runs RENAME TO runs_before_v4;
+{create}
+INSERT INTO runs({_RUNS_COLUMNS}) SELECT {_RUNS_COLUMNS} FROM runs_before_v4;
+DROP TABLE runs_before_v4;
+COMMIT;"""
 
 
 def _restrict_permissions(path: Path, directory: bool = False) -> None:
@@ -263,8 +287,18 @@ def initialize(path: Optional[Path] = None) -> Path:
     target = Path(path or DB_PATH).expanduser()
     with session(target) as conn:
         current_version = conn.execute("PRAGMA user_version").fetchone()[0]
-        if current_version > SCHEMA_VERSION:
-            raise RuntimeError(f"Database schema {current_version} is newer than this application supports ({SCHEMA_VERSION})")
+    if current_version > SCHEMA_VERSION:
+        raise RuntimeError(f"Database schema {current_version} is newer than this application supports ({SCHEMA_VERSION})")
+    if current_version == SCHEMA_VERSION:
+        return target
+    if current_version:
+        # Cópia verificada antes de qualquer migração, restaurável pelo comando restore.
+        from .storage import create_backup
+        create_backup(target, target.parent / "backups")
+    with session(target) as conn:
+        runs_sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='runs'").fetchone()
+        if runs_sql and "distance_km <= 15)" in runs_sql["sql"]:
+            conn.executescript(_runs_migration())
         conn.executescript(SCHEMA)
         conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
     return target

@@ -40,7 +40,7 @@ class CliTests(unittest.TestCase):
         self.run_cli("init")
         self.run_cli("measure", "--kind", "waist", "--value", "83", "--unit", "cm")
         output = self.run_cli("report")
-        self.assertIn(f"83.0 cm", output)
+        self.assertIn("83.0 cm", output)
         conn = sqlite3.connect(Path(self.temp.name) / "fitness_manager.sqlite")
         try:
             row = conn.execute("SELECT measured_at FROM measurements WHERE kind='waist'").fetchone()
@@ -61,9 +61,24 @@ class CliTests(unittest.TestCase):
         self.assertIn('"height_cm": 170.0', output)
         self.assertIn("running_up_to_15_km", output)
 
-    def test_run_over_15_km_is_rejected(self):
+    def test_long_run_is_recorded_and_impossible_one_is_rejected(self):
         self.run_cli("init")
-        self.run_cli("run", "--distance-km", "16", "--duration-min", "100", expected=2)
+        self.run_cli("run", "--distance-km", "21.1", "--duration-min", "120")
+        self.run_cli("run", "--distance-km", "201", "--duration-min", "1200", expected=2)
+
+    def test_import_pilot_lists_first_and_copies_once(self):
+        from fitness_manager.db import initialize, session
+        from fitness_manager.gym_pilot import complete_workout, save_set
+        from fitness_manager.workouts import create_workout
+        pilot = initialize(Path(self.temp.name) / "academia-piloto" / "treinos.sqlite")
+        with session(pilot) as conn:
+            workout = create_workout(conn, "Treino piloto", performed_at="2026-11-28")
+        save_set(pilot, workout, "Supino", 10, 20, rir=3)
+        complete_workout(pilot, workout)
+        self.assertIn("Nada foi copiado", self.run_cli("import-pilot"))
+        self.assertIn("copiados do piloto: 1", self.run_cli("import-pilot", "--workout-id", str(workout)))
+        self.assertIn("copiados do piloto: 0. Já existentes: 1", self.run_cli("import-pilot", "--all"))
+        self.assertIn("workout sessions: 1", self.run_cli("report"))
 
 
     def test_trace_command_shows_metadata_only_events(self):
