@@ -36,3 +36,11 @@ Evaluate OS credential stores, signed backup manifests, SQLite encryption at res
 ## Operational trace privacy
 
 Execution telemetry stores correlation IDs, stage/action names, status codes, reason codes, durations, and a strict allowlist of numeric or categorical metadata. It must not store raw Telegram messages, transcripts, prompts, sender/chat identifiers, or health payloads. Domain ingestion remains in `integration_events`; do not duplicate it in operational logs. The `execution_events` table is append-only.
+
+## Optional cloud sync
+
+- Only completed workouts are sent. Weight, measurements, nutrition, and symptoms never leave the PC through this path.
+- The phone and the online panel use the publishable key plus the signed-in user's token. Row Level Security in `supabase/schema.sql` is what isolates accounts; the client code is not a security boundary.
+- The secret key is refused by both clients and by `scripts/audit_release.py`. New sign-ups must be disabled in the Supabase project.
+- The phone keeps the session in `localStorage`. Every GitHub Pages site under the same `usuario.github.io` shares that origin, so do not publish untrusted scripts there. The password itself is not stored.
+- The panel receives the password on the Streamlit server to sign in, and keeps only the session tokens in memory.

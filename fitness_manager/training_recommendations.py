@@ -18,19 +18,26 @@ GOAL_RANGES = {
 }
 
 
+HISTORY_SESSIONS = 6
+
+
 def _history(conn, exercise: str) -> list[dict]:
     rows = conn.execute(
         """SELECT s.id AS session_id, s.performed_at, s.rpe AS session_rpe, e.sets, e.reps, e.load_kg, e.rir
            FROM workout_entries e JOIN workout_sessions s ON s.id=e.session_id
-           WHERE lower(trim(e.exercise))=lower(trim(?))
-           ORDER BY s.performed_at DESC, s.id DESC, e.id DESC LIMIT 12""",
-        (exercise,),
+           WHERE lower(trim(e.exercise))=lower(trim(?1)) AND s.id IN (
+               SELECT DISTINCT s2.id FROM workout_entries e2 JOIN workout_sessions s2 ON s2.id=e2.session_id
+               WHERE lower(trim(e2.exercise))=lower(trim(?1))
+               ORDER BY s2.performed_at DESC, s2.id DESC LIMIT ?2)
+           ORDER BY s.performed_at DESC, s.id DESC, e.id DESC""",
+        (exercise, HISTORY_SESSIONS),
     ).fetchall()
     return [dict(row) for row in rows]
 
 
 def suggest_training(conn, *, exercise: str, training_status: str, goal: str = "general",
-                     days_off: int | None = None, pain_or_symptoms: bool = False) -> dict:
+                     days_off: int | None = None, pain_or_symptoms: bool = False,
+                     today: date | None = None) -> dict:
     if not exercise.strip():
         raise ValueError("exercise obrigatório")
     if training_status not in {"new", "returning", "regular"}:
@@ -53,7 +60,7 @@ def suggest_training(conn, *, exercise: str, training_status: str, goal: str = "
             last_date = date.fromisoformat(history[0]["performed_at"])
         except (TypeError, ValueError):
             last_date = None
-    computed_days = (date.today() - last_date).days if last_date else None
+    computed_days = ((today or date.today()) - last_date).days if last_date else None
     gap = days_off if days_off is not None else computed_days
     ranges = GOAL_RANGES[goal]
 
@@ -79,7 +86,7 @@ def suggest_training(conn, *, exercise: str, training_status: str, goal: str = "
         status = "NEEDS_BASELINE"
     else:
         # A progression gate requires two distinct recent sessions, both with
-        # recorded RIR >= 3 and at least 8 reps. Missing RIR is not treated as success.
+        # recorded RIR >= 3 and the top of the goal's rep range. Missing RIR is not treated as success.
         sessions = []
         for row in history:
             if not sessions or sessions[-1]["session_id"] != row["session_id"]:

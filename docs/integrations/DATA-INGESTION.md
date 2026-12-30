@@ -11,7 +11,7 @@ Provide a deterministic, model-independent ingestion pipeline for local and mess
 3. For audio, enforce file-size/duration limits and transcribe locally from temporary storage.
 4. Delete the original audio after transcription; do not retain raw media by default.
 5. Normalize the text/transcript and parse only supported, explicit formats.
-6. Validate domain constraints (including the 15 km running scope).
+6. Validate domain constraints (limits in `fitness_manager/contracts.py`).
 7. Persist an idempotent pending event with minimal provenance.
 8. Show the transcript and structured interpretation to the user.
 9. Ask for explicit confirmation or cancellation.

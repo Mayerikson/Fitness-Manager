@@ -20,7 +20,7 @@ class DatabaseTests(unittest.TestCase):
     def test_schema_initializes_and_integrity_is_ok(self):
         with session(self.db) as conn:
             version = conn.execute("PRAGMA user_version").fetchone()[0]
-            self.assertEqual(version, 3)
+            self.assertEqual(version, 4)
             self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0], "ok")
 
     def test_schema_v1_upgrade_adds_integration_tables(self):
@@ -29,7 +29,7 @@ class DatabaseTests(unittest.TestCase):
             conn.execute("PRAGMA user_version=1")
         initialize(self.db)
         with session(self.db) as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 3)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 4)
             tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.assertIn("integration_events", tables)
             self.assertIn("integration_state", tables)
@@ -61,11 +61,11 @@ class DatabaseTests(unittest.TestCase):
             with session(self.db) as conn:
                 conn.execute("DELETE FROM audit_log WHERE id=1")
 
-    def test_run_distance_is_limited_to_15_km(self):
+    def test_run_distance_has_a_sanity_limit(self):
         with self.assertRaises(sqlite3.IntegrityError):
             with session(self.db) as conn:
                 conn.execute(
-                    "INSERT INTO runs(performed_at,distance_km,duration_sec,pace_sec_per_km) VALUES('2025-01-10',16,6000,375)"
+                    "INSERT INTO runs(performed_at,distance_km,duration_sec,pace_sec_per_km) VALUES('2025-01-10',201,60000,298)"
                 )
 
     def test_backup_manifest_and_restore(self):
@@ -100,7 +100,7 @@ class DatabaseTests(unittest.TestCase):
         restore_backup(encrypted, target, "synthetic-test-passphrase")
         with session(target) as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM measurements").fetchone()[0], 1)
-        with self.assertRaises(Exception):
+        with self.assertRaises(Exception):  # noqa: B017
             restore_backup(encrypted, self.root / "wrong.sqlite", "incorrect-passphrase")
 
     def test_manifest_detects_tampering(self):
@@ -111,12 +111,32 @@ class DatabaseTests(unittest.TestCase):
             verify_backup(backup)
 
 
+    def test_schema_v3_upgrade_keeps_runs_and_lifts_the_15_km_limit(self):
+        with session(self.db) as conn:
+            sql = conn.execute("SELECT sql FROM sqlite_master WHERE name='runs'").fetchone()[0]
+            conn.execute("DROP TABLE runs")
+            conn.execute(sql.replace("distance_km <= 200", "distance_km <= 15"))
+            conn.execute("INSERT INTO runs(id,performed_at,distance_km,duration_sec,pace_sec_per_km,notes)"
+                         " VALUES(7,'2025-01-10',5,1800,360,'teste')")
+            conn.execute("PRAGMA user_version=3")
+        initialize(self.db)
+        with session(self.db) as conn:
+            self.assertEqual(tuple(conn.execute("SELECT id,distance_km,notes FROM runs").fetchone()), (7, 5, "teste"))
+            new = conn.execute("INSERT INTO runs(performed_at,distance_km,duration_sec,pace_sec_per_km)"
+                               " VALUES('2025-01-11',21,7200,343)").lastrowid
+            self.assertEqual(new, 8)
+        with self.assertRaises(sqlite3.IntegrityError):
+            with session(self.db) as conn:
+                conn.execute("DELETE FROM runs")
+        backup, = (self.root / "backups").glob("*.sqlite")
+        verify_backup(backup)
+
     def test_schema_v2_upgrade_adds_execution_trace(self):
         with session(self.db) as conn:
             conn.execute("PRAGMA user_version=2")
         initialize(self.db)
         with session(self.db) as conn:
-            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 3)
+            self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], 4)
             tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.assertIn("execution_events", tables)
             triggers = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='trigger'")}

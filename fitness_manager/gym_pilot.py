@@ -1,27 +1,19 @@
-"""Persistent completion for the isolated Streamlit pilot database."""
+"""Gym mode: open/completed workouts, set logging and the pilot-database import."""
 
-from .db import initialize, session
-from .workouts import add_workout_entry
+import hashlib
+import json
+from uuid import NAMESPACE_URL, uuid5
 
-
-def initialize_pilot(db_path):
-    path = initialize(db_path)
-    with session(path) as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS gym_workout_completions (
-                session_id INTEGER PRIMARY KEY REFERENCES workout_sessions(id),
-                completed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-            )
-        """)
-    return path
+from .db import session
+from .workouts import add_workout_entry, create_workout
 
 
 def list_workouts(conn):
     return conn.execute("""
-        SELECT w.id, w.performed_at, g.completed_at
+        SELECT w.id, w.performed_at, w.session_name, g.completed_at
         FROM workout_sessions w
         LEFT JOIN gym_workout_completions g ON g.session_id = w.id
-        ORDER BY w.id DESC
+        ORDER BY w.performed_at DESC, w.id DESC
     """).fetchall()
 
 
@@ -64,3 +56,51 @@ def summarize(entries):
         item["repetições"] += row["sets"] * row["reps"]
         item["cargas"].append(row["load_kg"])
     return summary
+
+
+def known_exercises(conn):
+    """Exercise names already logged, most used first."""
+    return [row[0] for row in conn.execute(
+        "SELECT trim(exercise) FROM workout_entries GROUP BY lower(trim(exercise)) ORDER BY COUNT(*) DESC, 1"
+    )]
+
+
+def import_pilot(db_path, pilot_path, workout_ids=None):
+    """Copy chosen workouts from the old pilot database. Safe to repeat."""
+    with session(pilot_path) as conn:
+        workouts = [dict(row) for row in conn.execute("""
+            SELECT w.*, g.completed_at, o.source_id, o.content_hash FROM workout_sessions w
+            LEFT JOIN gym_workout_completions g ON g.session_id = w.id
+            LEFT JOIN gym_offline_imports o ON o.session_id = w.id ORDER BY w.id
+        """)]
+        if workout_ids is not None:
+            missing = set(workout_ids) - {item["id"] for item in workouts}
+            if missing:
+                raise ValueError(f"Treino não encontrado no piloto: {sorted(missing)}")
+            workouts = [item for item in workouts if item["id"] in workout_ids]
+        for item in workouts:
+            item["entries"] = [dict(row) for row in conn.execute(
+                "SELECT * FROM workout_entries WHERE session_id=? ORDER BY id", (item["id"],))]
+
+    copied = skipped = 0
+    with session(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        for item in workouts:
+            # Treinos vindos do celular mantêm o ID original, para que reimportar o JSON não duplique.
+            source_id = item["source_id"] or str(uuid5(NAMESPACE_URL, f"pilot:{item['id']}:{item['created_at']}"))
+            if conn.execute("SELECT 1 FROM gym_offline_imports WHERE source_id=?", (source_id,)).fetchone():
+                skipped += 1
+                continue
+            new_id = create_workout(conn, item["session_name"], performed_at=item["performed_at"],
+                                    duration_min=item["duration_min"], rpe=item["rpe"], notes=item["notes"])
+            for entry in item["entries"]:
+                add_workout_entry(conn, new_id, entry["exercise"], entry["sets"], entry["reps"],
+                                  load_kg=entry["load_kg"], rir=entry["rir"],
+                                  substitution_for=entry["substitution_for"], notes=entry["notes"])
+            if item["completed_at"]:
+                conn.execute("INSERT INTO gym_workout_completions VALUES (?, ?)", (new_id, item["completed_at"]))
+            digest = item["content_hash"] or hashlib.sha256(
+                json.dumps(item["entries"], sort_keys=True).encode()).hexdigest()
+            conn.execute("INSERT INTO gym_offline_imports VALUES (?, ?, ?)", (source_id, new_id, digest))
+            copied += 1
+    return copied, skipped

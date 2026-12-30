@@ -57,4 +57,8 @@ Routine CRUD, supported text parsing, supported audio transcription, calculation
 
 The Telegram gateway writes metadata-only execution events to `execution_events`, with a correlation ID, component/action, canonical status, reason code, optional duration, and allowlisted non-content details. Message bodies, prompts, transcripts, sender/chat IDs, and health payloads are excluded from this operational trace. Events are append-only and can be inspected with `python scripts/fitness_manager.py trace --limit 50` or filtered with `--run-id`. The existing `integration_events` table remains the source for pending/confirmed ingestion; `audit_log` remains the record of domain-table writes. These three records serve different purposes and are not interchangeable.
 
-See [`docs/OBSERVABILITY.md`](docs/OBSERVABILITY.md) for trace commands, event semantics, privacy exclusions, and execution bounds.
+See [`OBSERVABILITY.md`](OBSERVABILITY.md) for trace commands, event semantics, privacy exclusions, and execution bounds.
+
+### 11. Gym mode
+
+`academia_offline/` is a static, installable web app. Workouts live in the phone's IndexedDB; `core.js` holds the pure rules and `app.js` the screen. Transfer to the PC is a manual JSON export, imported by `fitness_manager/gym_import.py` with one validation per workout and a content hash that prevents duplicates. `ui_streamlit/app.py` is the PC screen and writes to the same SQLite database as the CLI and Telegram.

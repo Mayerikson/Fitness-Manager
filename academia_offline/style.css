@@ -23,5 +23,18 @@ button.secondary { background: #e3efde; color: #123a2c; }
 button:disabled { opacity: .55; cursor: default; }
 :focus-visible { outline: 3px solid #287daa; outline-offset: 3px; }
 form { display: grid; gap: .6rem; margin-top: 1rem; }
-li { margin-bottom: .45rem; }
+#edit-title { margin: 0; }
+#entries { list-style: none; padding: 0; }
+#entries li { border-top: 1px solid #ccd8ce; padding: .7rem 0; }
+.entry-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+button.danger { background: white; border-color: #963e37; color: #822c26; }
 #notice { padding: .7rem; background: #e0ebf5; border-radius: .55rem; }
+#backup { padding: .7rem; background: #fbf0d3; border-radius: .55rem; }
+#previous, .help { margin: 0; color: #40564b; }
+.help { font-size: .9rem; }
+.fields { align-items: end; }
+details { margin-top: 1rem; }
+summary { min-height: 46px; padding: .6rem 0; font-weight: 600; cursor: pointer; }
+#rest-bar { position: sticky; top: .5rem; z-index: 1; display: flex; justify-content: space-between; align-items: center;
+  gap: 1rem; padding: .6rem .8rem; border-radius: .6rem; background: #12231e; color: #f9fcf3; font-variant-numeric: tabular-nums; }
+#finish, #export-one, #reopen { width: 100%; margin-top: .5rem; }

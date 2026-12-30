@@ -51,9 +51,15 @@ Free-text deterministic patterns currently supported:
 peso 72,4 kg
 cintura 83 cm
 corrida 4 km em 42 min
+corrida 5 km em 30:15
+corri 21 km em 1h45
+supino reto 3x12 20kg
+peso 72,4 kg ontem
 ```
 
-Every parsed health record first becomes a pending event. The user must send `/confirmar ID` before it is written to the corresponding history table. `/cancelar ID` rejects it. Unsupported messages are retained as unsupported ingestion events but do not create health records. Duplicate Telegram message IDs are idempotent.
+`hoje`, `ontem` and `anteontem` are accepted at the start or end of the message. Exercises sent on the same day under the same session name are stored in one workout.
+
+Every parsed health record first becomes a pending event. The user must tap **Confirmar** (or send `/confirmar ID`) before it is written to the corresponding history table. **Descartar** (or `/cancelar ID`) rejects it. Unsupported messages are retained as unsupported ingestion events but do not create health records. Duplicate Telegram message IDs are idempotent.
 
 Food records do not receive invented calories or macronutrients. If the user does not supply nutrition values, those columns remain null.
 

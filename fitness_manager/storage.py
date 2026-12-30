@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import crypto
-from .db import APP_DIR, DB_PATH, connect, integrity_check, initialize
+from .db import APP_DIR, DB_PATH, integrity_check, initialize
 
 
 def sha256_file(path: Path) -> str:

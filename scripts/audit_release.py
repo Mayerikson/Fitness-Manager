@@ -3,13 +3,13 @@
 from __future__ import annotations
 import argparse
 import re
-import sys
 from pathlib import Path
 
 FORBIDDEN_PARTS = {".git", ".venv", "venv", "node_modules", "backups", "pre-restore"}
 FORBIDDEN_SUFFIXES = {".sqlite", ".sqlite3", ".sqlite.enc", ".sqlite.json", ".pyc"}
 SECRET_PATTERNS = [
     re.compile(r"(?i)(api[_-]?key|secret|token|password)\s*[:=]\s*['\"][^'\"]{12,}['\"]"),
+    re.compile(r"sb_secret_[A-Za-z0-9_-]{12,}"),
     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
 ]
 
@@ -32,7 +32,7 @@ def audit(root: Path) -> list[str]:
         if path.stat().st_size > 2_000_000:
             issues.append(f"Unexpected large file; review provenance: {rel}")
             continue
-        if path.suffix.lower() in {".md", ".py", ".yml", ".yaml", ".json", ".toml", ".txt", ".ps1", ".sh"}:
+        if path.suffix.lower() in {".md", ".py", ".js", ".yml", ".yaml", ".json", ".toml", ".txt", ".ps1", ".sh"}:
             try:
                 text = path.read_text(encoding="utf-8")
             except UnicodeDecodeError:

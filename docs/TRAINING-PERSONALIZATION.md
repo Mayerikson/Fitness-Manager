@@ -11,7 +11,7 @@ intervalo desde a última sessão e histórico registrado do próprio exercício
 - Retorno após pausa ou 28+ dias: 1–2 séries, esforço leve/moderado, sem reutilizar
   automaticamente a carga antiga.
 - Treino regular: considera registros recentes. Progressão só é sugerida quando
-  duas sessões distintas registram RIR >= 3, pelo menos 8 repetições e a mesma
+  duas sessões distintas registram RIR >= 3, o topo da faixa de repetições do objetivo e a mesma
   carga; mesmo assim, recomenda apenas o menor incremento disponível.
 - RIR ausente, histórico insuficiente ou registro divergente não autoriza progressão.
 - Dor/sintomas bloqueiam a sugestão de carga/progressão.
@@ -32,7 +32,7 @@ python scripts/fitness_manager.py training-plan --exercise "Supino reto com barr
 
 Propostas válidas são gravadas em `plan_decisions` com estado `proposed`; precisam
 de revisão humana antes de serem adotadas. A UI Streamlit também permite calcular
-e salvar a proposta. O piloto mantém seu banco isolado.
+e salvar a proposta.
 
 ## Privacidade
 

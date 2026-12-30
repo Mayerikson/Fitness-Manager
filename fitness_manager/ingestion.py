@@ -5,8 +5,11 @@ import json
 import re
 import sqlite3
 import unicodedata
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
+
+from .contracts import MAX_RUN_KM, validate_workout_entry
+from .workouts import add_workout_entry, create_workout
 
 
 _UNITS = {
@@ -127,6 +130,58 @@ def _original_field(original: str, match: re.Match[str], offsets: list[int], gro
     return original[offsets[start]:offsets[end - 1] + 1].strip()
 
 
+_RELATIVE_DAYS = {"hoje": 0, "ontem": 1, "anteontem": 2}
+
+# Duração: "30 min", "30:15", "1:45:20", "1h30", "2 horas", "1 hora e 40 minutos".
+_DURATION = (
+    rf"(?:(?P<clock>\d{{1,2}}:\d{{2}}(?::\d{{2}})?)(?:\s*(?:min|minutos?|h|horas?))?"
+    rf"|(?P<hours>{_NUMBER})\s*(?:horas?|hrs?|h)(?:\s*(?:e\s+)?(?P<extra>meia|{_NUMBER})\s*(?:min|minutos?)?)?"
+    rf"|(?P<minutes>{_NUMBER})\s*(?:min|minutos?))"
+)
+
+# Intenção, negação ou pergunta: não é um treino realizado.
+_NOT_DONE = re.compile(
+    r"\b(?:nao|nunca|posso|vou|quero|queria|devo|deveria|sera|se|amanha|meta|plano|planejo|"
+    r"quando|como|qual|talvez|hoje|ontem|anteontem|kg|quilos?)\b|\d\s*x\s*\d")
+
+
+def _split_day(normalized: str, offsets: list[int]) -> tuple[str, list[int], int] | None:
+    """Remove "hoje/ontem/anteontem" from either end; None when both ends disagree."""
+    m = re.fullmatch(r"(?:(?P<first>hoje|ontem|anteontem),?\s+)?(?P<body>.+?)"
+                     r"(?:,?\s+(?P<last>hoje|ontem|anteontem))?", normalized)
+    if not m:
+        return normalized, offsets, 0
+    days = {_RELATIVE_DAYS[word] for word in (m.group("first"), m.group("last")) if word}
+    if len(days) > 1:
+        return None
+    start, end = m.span("body")
+    return m.group("body"), offsets[start:end], days.pop() if days else 0
+
+
+def _duration_minutes(m: re.Match[str], distance_km: float) -> float:
+    if m.group("clock"):
+        parts = [int(part) for part in m.group("clock").split(":")]
+        if any(part > 59 for part in parts[1:]):
+            raise ValueError("Horario invalido.")
+        if len(parts) == 3:
+            return parts[0] * 60 + parts[1] + parts[2] / 60
+        minutes = parts[0] + parts[1] / 60
+        # "21 km em 1:45" só faz sentido como 1h45. A prévia mostra a duração interpretada.
+        return minutes if minutes / distance_km >= 2 else float(parts[0] * 60 + parts[1])
+    if m.group("hours"):
+        extra = m.group("extra")
+        return _number(m.group("hours")) * 60 + (30 if extra == "meia" else _number(extra) if extra else 0)
+    return _number(m.group("minutes"))
+
+
+def _valid_entry(exercise: str, sets: int, reps: int, load: float) -> bool:
+    try:
+        validate_workout_entry(exercise, sets, reps, load_kg=load)
+    except ValueError:
+        return False
+    return True
+
+
 def parse_message(text: str) -> dict[str, Any] | None:
     """Parse supported natural Portuguese records without an LLM.
 
@@ -137,12 +192,16 @@ def parse_message(text: str) -> dict[str, Any] | None:
     normalized, source_offsets = _fold_with_offsets(raw)
     if not normalized or normalized.startswith("/"):
         return None
-    today = date.today().isoformat()
+    split = _split_day(normalized, source_offsets)
+    if split is None:
+        return None
+    normalized, source_offsets, days_ago = split
+    today = (date.today() - timedelta(days=days_ago)).isoformat()
 
     # Body weight: "peso 72 kg", "Peso 72 quilos.", "estou com 72 quilos",
     # and "meu peso e cento e quinze quilos".
     m = re.fullmatch(
-        rf"(?:hoje\s+)?(?:peso|pesagem|estou\s+com|estou\s+pesando|"
+        rf"(?:hoje\s+)?(?:peso|pesei|pesagem|estou\s+com|estou\s+pesando|"
         rf"meu\s+peso(?:\s+atual)?(?:\s+(?:e|esta))?)\s*[:=]?\s*"
         rf"(?P<value>{_NUMBER})\s*(?:kg|quilos?|quilogramas?)?",
         normalized,
@@ -180,18 +239,20 @@ def parse_message(text: str) -> dict[str, Any] | None:
     m = re.fullmatch(
         rf"(?:hoje\s+)?(?:corri|fiz\s+(?:uma\s+)?corrida\s+de|corrida\s+de|corrida)\s+"
         rf"(?P<distance>{_NUMBER})\s*(?:km|quilometros?)\s+(?:em|por)\s+"
-        rf"(?P<minutes>{_NUMBER})\s*(?:min|minuto|minutos)",
+        + _DURATION,
         normalized,
     )
     if m:
         try:
             distance = _number(m.group("distance"))
-            minutes = _number(m.group("minutes"))
+            if not 0 < distance <= MAX_RUN_KM:
+                return None
+            minutes = _duration_minutes(m, distance)
         except ValueError:
             return None
-        if 0 < distance <= 15 and 0 < minutes <= 1440:
+        if 0 < minutes <= 1440:
             return {"type": "run", "distance_km": distance,
-                    "duration_min": minutes, "date": today,
+                    "duration_min": round(minutes, 4), "date": today,
                     "source": "user_reported"}
         return None
 
@@ -213,10 +274,27 @@ def parse_message(text: str) -> dict[str, Any] | None:
         except ValueError:
             return None
         exercise = _exercise_from_original(raw, m, source_offsets)
-        if not exercise or not (1 <= sets <= 30 and 1 <= reps <= 300 and 0 <= load <= 1000):
+        if not _valid_entry(exercise, sets, reps, load):
             return None
         folded_raw = _fold(raw)
         notes = "Carga informada por halter/mao; confirmar unidade e equipamento" if re.search(r"\b(?:halter|haltere|mao)\b", folded_raw) else None
+        return {"type": "workout", "session": "livre", "exercise": exercise,
+                "sets": sets, "reps": reps, "load_kg": load, "date": today,
+                "source": "user_reported", "notes": notes}
+
+    # Forma curta de academia: "supino reto 3x12 20kg", "fiz supino 3x12 com 20 kg".
+    m = re.fullmatch(
+        rf"(?:fiz\s+)?(?P<exercise>[a-z].*?)[,;:]?\s+(?P<sets>\d{{1,2}})\s*[x×]\s*(?P<reps>\d{{1,3}})"
+        rf"(?:\s*rep(?:s|eticoes)?)?[,;]?\s+(?:(?:com|usando|de)\s+)?(?P<load>{_NUMBER})\s*"
+        rf"(?:kg|quilos?|quilogramas?)(?P<each>\s+(?:em\s+)?cada\s+(?:mao|lado|halter|haltere))?",
+        normalized,
+    )
+    if m and not _NOT_DONE.search(m.group("exercise")):
+        sets, reps, load = int(m.group("sets")), int(m.group("reps")), _number(m.group("load"))
+        exercise = _exercise_from_original(raw, m, source_offsets)
+        if not _valid_entry(exercise, sets, reps, load):
+            return None
+        notes = "Carga informada por halter/mao; confirmar unidade e equipamento" if m.group("each") else None
         return {"type": "workout", "session": "livre", "exercise": exercise,
                 "sets": sets, "reps": reps, "load_kg": load, "date": today,
                 "source": "user_reported", "notes": notes}
@@ -227,7 +305,7 @@ def parse_message(text: str) -> dict[str, Any] | None:
         sets, reps, load = m.groups()[2:]
         session_name = _original_field(raw, m, source_offsets, "session")
         exercise = _original_field(raw, m, source_offsets, "exercise")
-        if int(sets) <= 0 or int(reps) <= 0 or _number(load) < 0:
+        if not _valid_entry(exercise, int(sets), int(reps), _number(load)):
             return None
         return {"type": "workout", "session": session_name.strip(),
                 "exercise": exercise.strip(), "sets": int(sets), "reps": int(reps),
@@ -298,16 +376,21 @@ def confirm_event(conn: sqlite3.Connection, event_id: int) -> str:
         )
         summary = f"Corrida registrada: {payload['distance_km']} km em {payload['duration_min']} min (ID {cur.lastrowid})."
     elif kind == "workout":
-        cur = conn.execute(
-            "INSERT INTO workout_sessions(performed_at,session_name,notes) VALUES(?,?,?)",
-            (payload["date"], payload["session"], f"Registrado via {source}"),
-        )
-        session_id = cur.lastrowid
-        entry = conn.execute(
-            "INSERT INTO workout_entries(session_id,exercise,sets,reps,load_kg,notes) VALUES(?,?,?,?,?,?)",
-            (session_id, payload["exercise"], payload["sets"], payload["reps"], payload["load_kg"], payload.get("notes") or f"Registrado via {source}"),
-        )
-        summary = f"Treino registrado: {payload['exercise']}, {payload['sets']}x{payload['reps']}, {payload['load_kg']} kg (ID {entry.lastrowid})."
+        # Exercícios do mesmo dia e da mesma ficha pertencem a um único treino.
+        open_session = conn.execute(
+            """SELECT s.id FROM workout_sessions s
+               LEFT JOIN gym_workout_completions g ON g.session_id=s.id
+               WHERE s.performed_at=? AND lower(s.session_name)=lower(?) AND g.session_id IS NULL
+                 AND s.notes IN ('Registrado via telegram','Registrado via telegram_voice')
+               ORDER BY s.id DESC LIMIT 1""",
+            (payload["date"], payload["session"]),
+        ).fetchone()
+        result_id = open_session["id"] if open_session else create_workout(
+            conn, payload["session"], performed_at=payload["date"], notes=f"Registrado via {source}")
+        entry_id = add_workout_entry(
+            conn, result_id, payload["exercise"], payload["sets"], payload["reps"],
+            load_kg=payload["load_kg"], notes=payload.get("notes") or f"Registrado via {source}")
+        summary = f"Treino registrado: {payload['exercise']}, {payload['sets']}x{payload['reps']}, {payload['load_kg']} kg (treino {result_id}, ID {entry_id})."
     elif kind == "food":
         cur = conn.execute(
             "INSERT INTO food_logs(consumed_at,meal,food,quantity_g,source,notes) VALUES(?,?,?,?,?,?)",
@@ -316,9 +399,11 @@ def confirm_event(conn: sqlite3.Connection, event_id: int) -> str:
         summary = f"Alimento registrado: {payload['food']} {payload['quantity_g']} g (ID {cur.lastrowid}). Calorias e macros ficaram sem estimativa."
     else:
         raise ValueError("Tipo de registro nao suportado.")
+    if kind != "workout":
+        result_id = cur.lastrowid
     conn.execute(
         "UPDATE integration_events SET status='confirmed',processed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),result_record_id=? WHERE id=?",
-        (cur.lastrowid, event_id),
+        (result_id, event_id),
     )
     return summary
 

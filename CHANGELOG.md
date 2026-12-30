@@ -1,3 +1,39 @@
+# Changelog
+
+## 5.1.0-beta.11 — sincronização privada e painel online
+
+- App offline: login opcional e envio dos treinos concluídos ao Supabase quando há internet. Treino corrigido é reenviado; um celular novo recupera o histórico.
+- `supabase/schema.sql`: tabela com regras que limitam cada conta às próprias linhas.
+- `streamlit_nuvem/`: painel com login, evolução de carga, treinos por semana, histórico, arquivo para o PC e demonstração com dados fictícios.
+- Só treinos vão para a nuvem. Sem preencher `academia_offline/config.js`, nada é enviado.
+- A auditoria de publicação bloqueia chaves secretas do Supabase.
+
+## 5.1.0-beta.10 — partes ligadas e correções
+
+**Corrigido**
+- Dois testes falhavam desde 25/12/2026 por usar datas fixas; `suggest_training` aceita `today`.
+- Uma série acima do limite impedia importar o histórico inteiro do celular. Agora cada treino é validado separadamente e o app mostra quais ficaram de fora e por quê.
+- Limites de séries, repetições e carga unificados em `contracts.py` (30, 300 e 1000 kg) e conferidos por teste contra o app offline.
+- A edição e a exclusão de séries saíram da pasta duplicada e entraram no app publicado.
+- O histórico da sugestão considera as últimas 6 sessões, não as últimas 12 séries.
+- O Streamlit não preenche mais RIR 3 quando o usuário não informa.
+- O site só é publicado depois que os testes passam.
+
+**Adicionado**
+- App offline: lista editável de exercícios, RIR opcional, último treino, repetir série, cronômetro de descanso, correção de treino concluído, aviso de treinos sem cópia e pedido de armazenamento persistente.
+- Parser: `supino reto 3x12 20kg`, `5 km em 30:15`, `2 horas`, `1h30`, `ontem` e `anteontem`.
+- Telegram: botões Confirmar e Descartar; os comandos digitados continuam valendo. A prévia mostra a data.
+- Comando `import-pilot` para copiar treinos escolhidos do banco antigo do piloto.
+- `pyproject.toml`, `ruff` e testes de JavaScript.
+
+**Alterado**
+- O Streamlit usa o banco principal, junto com a CLI e o Telegram.
+- Exercícios enviados no mesmo dia pelo Telegram, com a mesma ficha, formam um único treino.
+- Corridas de até 200 km podem ser registradas. Os 15 km continuam sendo a meta de planejamento.
+- Schema SQLite v4. A migração é automática e cria antes um backup em `backups/`. Versões anteriores do programa não abrem o banco migrado; para voltar, restaure esse backup.
+- Exportação do celular na versão 2, com RIR. O PC continua aceitando a versão 1.
+- Documentação reduzida: um único handoff, em `docs/HANDOFF.md`.
+
 ## 5.1.0-beta.9 — alinhamento com a política de execução do Kit
 
 - Documentado o mapeamento dos limites existentes para o contrato reutilizável do Kit.
@@ -10,7 +46,24 @@
 - Adicionado template n8n sanitizado e inativo, sem credenciais ou IDs privados.
 - Documentada a integração opcional Evolution API/Vision/Structured Output.
 
-# Changelog
+## 5.1.0-beta.7 — Contratos e recomendações individualizadas
+
+- Contratos versionados para séries e eventos operacionais.
+- Validação determinística de séries antes da gravação.
+- Sugestões de treino baseadas no estado de treino, intervalo e histórico do exercício.
+- Progressão condicionada a duas sessões com RIR registrado; sem inventar cargas.
+- UI do Modo Academia permite calcular e salvar proposta revisável.
+- Dor/sintomas bloqueiam recomendações de carga; propostas exigem revisão humana.
+
+## 5.1.0-beta.6 — 2026-12-02
+
+- Added append-only, metadata-only execution traces with correlation IDs and canonical statuses.
+- Added `fitness_manager trace` to inspect recent execution events or filter by run ID.
+- Instrumented Telegram text, voice, confirmation, deduplication, and local-model paths without logging message content or health payloads.
+- Added configurable, bounded local-LLM timeout and output-token limits; overlong questions are rejected rather than silently truncated.
+- Capped local-model HTTP response bodies at 64 KB.
+- Limited Telegram polling batches to 50 updates and added bounded exponential retry backoff.
+- Added SQLite schema v3 and migration coverage for existing v2 databases.
 
 ## 5.1.0-beta.5 — correções
 - Reconhece decimais falados ("setenta e dois vírgula quatro").
@@ -23,7 +76,6 @@
 - Incluídas regras para compartilhamento sem exposição de dados sensíveis por padrão.
 - Mantida a navegação principal com três áreas: Hoje, Academia e Evolução.
 - Esta versão atualiza especificações de UX; não representa a implementação do PWA.
-
 
 ## 5.1.0-beta.3 — parser de linguagem natural e UX MVP
 - Adicionada regressão para as sete frases comuns relatadas pelo usuário.
@@ -58,32 +110,3 @@
 - Separação de dados pessoais e materiais privados.
 - Documentação de produto, arquitetura e segurança.
 - Entrada portátil `SKILL.md` e módulos internos `MODULE.md`.
-
-
-## 5.1.0-beta.6 — 2026-12-02
-
-- Added append-only, metadata-only execution traces with correlation IDs and canonical statuses.
-- Added `fitness_manager trace` to inspect recent execution events or filter by run ID.
-- Instrumented Telegram text, voice, confirmation, deduplication, and local-model paths without logging message content or health payloads.
-- Added configurable, bounded local-LLM timeout and output-token limits; overlong questions are rejected rather than silently truncated.
-- Capped local-model HTTP response bodies at 64 KB.
-- Limited Telegram polling batches to 50 updates and added bounded exponential retry backoff.
-- Added SQLite schema v3 and migration coverage for existing v2 databases.
-
-
-## 5.1.0-beta.7 — Contratos e recomendações individualizadas
-
-- Contratos versionados para séries e eventos operacionais.
-- Validação determinística de séries antes da gravação.
-- Sugestões de treino baseadas no estado de treino, intervalo e histórico do exercício.
-- Progressão condicionada a duas sessões com RIR registrado; sem inventar cargas.
-- UI do Modo Academia permite calcular e salvar proposta revisável.
-- Dor/sintomas bloqueiam recomendações de carga; propostas exigem revisão humana.
-
-
-## 5.1.0-beta.9 — alinhamento com a política de execução do Kit
-
-- Documentado o mapeamento dos limites existentes para o contrato reutilizável do Kit.
-- Reforçada a decisão de manter SQLite/local-first, allowlist de traces e ausência de fallback remoto automático.
-- Nenhuma integração externa ou nova dependência foi ativada.
-- Verificação: suíte de regressão a executar nesta entrega.
