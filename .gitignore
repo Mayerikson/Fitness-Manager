@@ -15,3 +15,4 @@ data/profile.json
 build/
 dist/
 .ruff_cache/
+.streamlit/secrets.toml

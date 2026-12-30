@@ -2,7 +2,7 @@
 
 ### Seu treinamento, sua alimentação e sua evolução — organizados por dados.
 
-**Versão:** `5.1.0-beta.10`  
+**Versão:** `5.1.0-beta.11`  
 **Idioma principal:** português brasileiro  
 **Arquitetura:** local-first, model-portable  
 **Estágio:** beta pessoal, com CLI, app de treino offline, tela no PC e Telegram opcional
@@ -25,6 +25,7 @@ O Fitness Manager é um sistema pessoal para registrar e acompanhar musculação
 - Gateway Telegram opcional, com lista de remetentes autorizados, parser determinístico, confirmação antes de gravar e isolamento de falhas por mensagem.
 - Recebimento de áudio no Telegram e transcrição local opcional com faster-whisper; o áudio é temporário e a transcrição exige confirmação.
 - Modo Academia Offline: app instalável no celular, com registro e correção de séries, RIR, cronômetro e exportação.
+- Sincronização opcional dos treinos com um banco privado e painel online com login.
 - Modo Academia no PC em Streamlit, no mesmo banco da CLI e do Telegram.
 - Sugestões de treino revisáveis, baseadas no histórico.
 - Workflows e instruções portáteis para hosts compatíveis com Agent Skills.
@@ -33,13 +34,13 @@ O Fitness Manager é um sistema pessoal para registrar e acompanhar musculação
 ### Ainda não implementado
 
 - Telas Hoje e Evolução.
-- Sincronização automática entre celular e PC; hoje a transferência é por arquivo.
+- Gravação automática no SQLite do PC; a transferência para ele é por arquivo.
 - Aplicativos nativos Android e iOS.
 - Captura de áudio pelo navegador ou aplicativo próprio.
 - Integração WhatsApp/WAHA.
 - Motor automático de equivalência biomecânica para substituição de exercícios.
 - Agentes autônomos em execução contínua: os arquivos em `agents/` são instruções especializadas, não processos independentes.
-- Sincronização Supabase e produto multiusuário.
+- Produto multiusuário.
 
 Consulte `docs/HANDOFF.md` e `docs/ROADMAP.md` para o estado detalhado.
 
@@ -178,6 +179,8 @@ Fitness-Manager/
 ├── governance/              # módulos internos MODULE.md
 ├── references/              # proveniência e referências
 ├── scripts/                 # CLI, gateway e auditoria
+├── streamlit_nuvem/         # painel online com login
+├── supabase/                # tabela e regras de acesso
 ├── tests/                   # testes em Python e JavaScript
 ├── ui_streamlit/            # Modo Academia no PC
 ├── workflows/               # procedimentos delimitados
@@ -225,7 +228,7 @@ O projeto ainda não selecionou uma licença open source. Consulte `LICENSE-STAT
 2. Usar o Modo Academia em treinos reais por 3 a 4 semanas e corrigir o que atrapalhar.
 3. Construir as telas Hoje e Evolução e a biblioteca de mídia verificada.
 4. Validar com usuários beta e medir adesão/usabilidade.
-5. Avaliar sincronização multiusuário e monetização somente após validação.
+5. Avaliar produto multiusuário e monetização somente após validação.
 
 **Fitness Manager — sua evolução, documentada e orientada por dados.**
 
@@ -273,6 +276,10 @@ Depois da publicação, abra o app com internet, espere alguns segundos, feche e
 4. Guarde a exportação como cópia dos treinos. Limpar os dados do navegador ou do app pode apagar os registros locais. A transferência do JSON e a importação são manuais.
 
 Para testar a tela offline no PC antes de publicar, abra o CMD na raiz do projeto e execute `python -m http.server 8080 --bind 127.0.0.1 --directory academia_offline`. Abra `http://localhost:8080/` no navegador. O endereço HTTP de rede usado pelo Streamlit não prepara o cache offline no celular. Use a URL HTTPS do app para esse teste.
+
+## Ver os treinos em qualquer lugar
+
+O celular pode enviar os treinos concluídos a um banco privado, e um painel no Streamlit Community Cloud mostra sua evolução depois do login. É opcional. Siga [docs/NUVEM.md](docs/NUVEM.md).
 
 ## Registro operacional
 

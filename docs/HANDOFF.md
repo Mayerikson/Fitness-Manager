@@ -4,7 +4,7 @@ Contexto para quem assumir o projeto. Este é o único handoff; a versão atual 
 
 ## O que é
 
-Registro pessoal de musculação, alimentação, medidas e corrida, em português, com dados locais. Estágio: beta de um único usuário. O README lista o que está e o que não está implementado.
+Registro pessoal de musculação, alimentação, medidas e corrida, em português, com dados locais e sincronização opcional dos treinos. Estágio: beta de um único usuário. O README lista o que está e o que não está implementado.
 
 ## Decisões que valem
 
@@ -16,26 +16,30 @@ Registro pessoal de musculação, alimentação, medidas e corrida, em portuguê
 - **15 km é meta de planejamento de corrida**, não limite de registro.
 - **Regras fora da interface.** Streamlit e app offline chamam funções testáveis.
 - `SKILL.md` é a entrada portátil; `MODULE.md` é convenção interna de governança.
-- LangChain, LangGraph, banco vetorial, Supabase e multiusuário ficam adiados até haver necessidade comprovada.
+- **Nuvem opcional e só para treinos.** Supabase com login e regras por linha. Peso, medidas e alimentação ficam no PC. O celular continua sendo a origem do treino.
+- LangChain, LangGraph, banco vetorial e multiusuário ficam adiados até haver necessidade comprovada.
 
 ## Nunca publicar
 
 Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios e materiais do curso privado. Exemplos e testes usam só dados fictícios.
 
-## Verificação da 5.1.0-beta.10 (30/12/2026)
+## Verificação da 5.1.0-beta.11 (30/12/2026)
 
 | Status | Item | Evidência |
 | --- | --- | --- |
 | PASS | Testes Python e JavaScript, lint e auditoria | comandos em `CONTRIBUTING.md`, Linux com Python 3.13 e Node 22 |
 | PASS | App offline no Chromium em tela de celular | atualização a partir da versão publicada manteve o treino antigo; correção, série repetida, cronômetro e exportação funcionaram sem rede |
+| PASS | Regras de `supabase/schema.sql` | PostgreSQL 16 local com duas contas: a segunda não lê, não grava e não apaga dados da primeira; sem login, acesso negado |
+| PASS | Sincronização e painel | Chromium contra um servidor local que imita a API do Supabase: login, envio ao voltar a internet, correção, renovação de sessão, celular novo e painel |
 | PASS | Importação do JSON exportado pelo app | 3 treinos gravados; repetir o arquivo contou 3 duplicatas |
 | PASS | Migração de banco criado pela beta.9 | dados mantidos, backup criado e restaurado |
 | PASS | Streamlit com `AppTest` | iniciar treino, exercício novo, salvar série e calcular sugestão |
+| NOT_RUN | Projeto real no Supabase e publicação no Streamlit Community Cloud | dependem das contas do dono |
 | NOT_RUN | Celular físico, Safari, Windows, bot real do Telegram, transcrição real e GitHub Actions | fora do ambiente desta verificação |
 
 ## Próxima ação
 
-Publicar, abrir o app no celular e usá-lo em treinos reais por 3 a 4 semanas antes de criar funcionalidades. Escolher a licença (`LICENSE-STATUS.md`).
+Seguir `docs/NUVEM.md`, abrir o app no celular e usá-lo em treinos reais por 3 a 4 semanas antes de criar funcionalidades. Escolher a licença (`LICENSE-STATUS.md`).
 
 ## Ao concluir uma mudança
 

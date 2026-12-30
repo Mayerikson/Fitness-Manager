@@ -54,3 +54,19 @@ test("formatClock nunca fica negativo", () => {
     assert.equal(core.formatClock(90000), "1:30");
     assert.equal(core.formatClock(-5), "0:00");
 });
+
+test("nuvem: ida e volta preservam o treino e o formato da data", () => {
+    const local = workout("a", "2026-12-01", [set({rir: "2"})]);
+    const row = {...core.toCloud(local), started_at: "2026-12-01T10:00:00+00:00", completed_at: "2026-12-01T11:00:00+00:00"};
+    const back = core.fromCloud(row);
+    assert.deepEqual([back.createdAt, back.completedAt, back.entries], [local.createdAt, local.completedAt, local.entries]);
+    assert.deepEqual([local, back, workout("b", "2026-12-01", [], false)].map(core.needsSync), [true, false, false]);
+});
+
+test("isPublicKey recusa chaves secretas", () => {
+    const jwt = (role) => `x.${Buffer.from(JSON.stringify({role})).toString("base64url")}.y`;
+    assert.equal(core.isPublicKey("sb_publishable_abc"), true);
+    assert.equal(core.isPublicKey(jwt("anon")), true);
+    assert.equal(core.isPublicKey("sb_secret_abc"), false);
+    assert.equal(core.isPublicKey(jwt("service_role")), false);
+});

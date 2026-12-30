@@ -53,11 +53,32 @@ function repeatLast(entries) {
 }
 
 const exportable = (workouts, id) => workouts.filter((item) => item.completedAt && (!id || item.id === id));
-const pendingExport = (workouts) => workouts.filter((item) => item.completedAt && !item.exportedAt).length;
+const pendingExport = (workouts) => workouts.filter((item) => item.completedAt && !item.exportedAt && !item.syncedAt).length;
 
 function exportDocument(workouts) {
     return {format: "fitness-manager-academia", version: 2,
         workouts: workouts.map(({id, date, completedAt, entries}) => ({id, date, completedAt, entries}))};
+}
+
+const needsSync = (workout) => Boolean(workout.completedAt && !workout.syncedAt);
+
+const toCloud = ({id, date, createdAt, completedAt, entries}) =>
+    ({id, date, started_at: createdAt, completed_at: completedAt, entries});
+
+function fromCloud(row) {
+    const completedAt = new Date(row.completed_at).toISOString();
+    return {id: row.id, date: row.date, createdAt: new Date(row.started_at).toISOString(), completedAt,
+        firstCompletedAt: completedAt, syncedAt: new Date().toISOString(), entries: row.entries};
+}
+
+// Recusa a chave secreta nova (sb_secret_) e a antiga (JWT com papel service_role).
+function isPublicKey(key) {
+    if (key.startsWith("sb_secret_")) return false;
+    try {
+        return JSON.parse(atob(key.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role !== "service_role";
+    } catch {
+        return true;
+    }
 }
 
 function formatClock(milliseconds) {
@@ -67,5 +88,6 @@ function formatClock(milliseconds) {
 
 if (typeof module !== "undefined") {
     module.exports = {LIMITS, DEFAULT_EXERCISES, GymError, parseSet, addExercise, previousSets,
-        repeatLast, exportable, pendingExport, exportDocument, formatClock};
+        repeatLast, exportable, pendingExport, exportDocument, formatClock,
+        needsSync, toCloud, fromCloud, isPublicKey};
 }

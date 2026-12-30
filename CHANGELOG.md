@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.1.0-beta.11 — sincronização privada e painel online
+
+- App offline: login opcional e envio dos treinos concluídos ao Supabase quando há internet. Treino corrigido é reenviado; um celular novo recupera o histórico.
+- `supabase/schema.sql`: tabela com regras que limitam cada conta às próprias linhas.
+- `streamlit_nuvem/`: painel com login, evolução de carga, treinos por semana, histórico, arquivo para o PC e demonstração com dados fictícios.
+- Só treinos vão para a nuvem. Sem preencher `academia_offline/config.js`, nada é enviado.
+- A auditoria de publicação bloqueia chaves secretas do Supabase.
+
 ## 5.1.0-beta.10 — partes ligadas e correções
 
 **Corrigido**

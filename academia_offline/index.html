@@ -9,6 +9,8 @@
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="stylesheet" href="./style.css">
   <script src="./core.js" defer></script>
+  <script src="./config.js" defer></script>
+  <script src="./sync.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -89,6 +91,21 @@
       <button id="finish" class="secondary" type="button">Concluir treino</button>
       <button id="export-one" class="secondary" type="button" hidden>Exportar este treino</button>
       <button id="reopen" class="secondary" type="button" hidden>Corrigir treino</button>
+    </section>
+    <section id="sync" aria-labelledby="sync-title" hidden>
+      <h2 id="sync-title">Sincronização</h2>
+      <p id="sync-status" role="status"></p>
+      <form id="sync-form">
+        <label for="sync-email">E-mail</label>
+        <input id="sync-email" type="email" required autocomplete="username">
+        <label for="sync-password">Senha</label>
+        <input id="sync-password" type="password" required autocomplete="current-password">
+        <button id="sync-in" type="submit">Entrar e sincronizar</button>
+      </form>
+      <div id="sync-signed" class="actions" hidden>
+        <button id="sync-now" type="button">Sincronizar agora</button>
+        <button id="sync-out" class="secondary" type="button">Sair</button>
+      </div>
     </section>
   </main>
 </body>
