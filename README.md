@@ -2,7 +2,7 @@
 
 ### Seu treinamento, sua alimentação e sua evolução — organizados por dados.
 
-**Versão:** `5.1.0-beta.13`  
+**Versão:** `5.1.0-beta.14`  
 **Idioma principal:** português brasileiro  
 **Arquitetura:** local-first, model-portable  
 **Estágio:** beta pessoal, com CLI, app de treino offline, tela no PC e Telegram opcional
@@ -33,7 +33,6 @@ O Fitness Manager é um sistema pessoal para registrar e acompanhar musculação
 
 ### Ainda não implementado
 
-- Telas Hoje e Evolução.
 - Gravação automática no SQLite do PC; a transferência para ele é por arquivo.
 - Aplicativos nativos Android e iOS.
 - Captura de áudio pelo navegador ou aplicativo próprio.
@@ -277,9 +276,9 @@ Depois da publicação, abra o app com internet, espere alguns segundos, feche e
 
 Para testar a tela offline no PC antes de publicar, abra o CMD na raiz do projeto e execute `python -m http.server 8080 --bind 127.0.0.1 --directory academia_offline`. Abra `http://localhost:8080/` no navegador. O endereço HTTP de rede usado pelo Streamlit não prepara o cache offline no celular. Use a URL HTTPS do app para esse teste.
 
-## Ver os treinos em qualquer lugar
+## App principal no Streamlit
 
-O celular pode enviar os treinos concluídos a um banco privado, e um painel no Streamlit Community Cloud mostra sua evolução depois do login. É opcional. Siga [docs/NUVEM.md](docs/NUVEM.md).
+Registra o treino, a ficha e como você está, mostra a evolução e sugere ajustes, com um login só. Os dados ficam em um banco privado. Para publicar o seu, siga [docs/NUVEM.md](docs/NUVEM.md).
 
 ## Registro operacional
 

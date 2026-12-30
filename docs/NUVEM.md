@@ -1,8 +1,8 @@
 # Ver os treinos em qualquer lugar
 
-O celular registra o treino, com ou sem internet. Quando há conexão, ele envia os treinos concluídos ao seu banco privado. A aba **Evolução** do app mostra os gráficos, com o mesmo login. O painel do Streamlit é opcional e serve para ver em tela grande.
+O app do Streamlit é a tela principal: treino, meu dia, evolução e ficha, com um login só. O app offline é a reserva para quando não há internet na academia; ele envia os treinos depois.
 
-Só treinos são enviados. Peso, medidas e alimentação continuam no PC.
+Vão para o seu banco privado: treinos, ficha e o que você registrar em **Meu dia** (como se sente, peso, sono, dor e observação). O que está no SQLite do PC, como medidas e alimentação, continua só no PC.
 
 Os nomes dos menus podem mudar um pouco nos sites.
 
@@ -16,7 +16,7 @@ Os nomes dos menus podem mudar um pouco nos sites.
 
 A chave publicável pode aparecer no site. **Nunca** use nem compartilhe a chave secreta (`sb_secret_` ou `service_role`): ela ignora as regras de privacidade.
 
-## 2. Ligar o celular
+## 2. Ligar o app offline
 
 1. Edite `academia_offline/config.js` no GitHub e preencha:
 
@@ -31,11 +31,11 @@ A chave publicável pode aparecer no site. **Nunca** use nem compartilhe a chave
 3. No celular, com internet, abra o app, feche e abra de novo. O login aparece no topo da tela.
 4. Entre com o e-mail e a senha do passo 1.3. Você entra uma vez só: o app continua conectado e sincroniza sozinho.
 
-## 3. Publicar o painel (Streamlit, opcional)
+## 3. Publicar o app principal (Streamlit)
 
 1. Entre em https://share.streamlit.io com sua conta do GitHub e crie um app a partir deste repositório.
 2. Branch: `main`. Arquivo principal: `streamlit_nuvem/app.py`.
-3. Em **Advanced settings**, no campo **Secrets**, cole:
+3. Em **Advanced settings**, escolha Python 3.11 ou mais novo e, no campo **Secrets**, cole:
 
    ```toml
    [supabase]

@@ -23,3 +23,46 @@ create policy "dono acessa os proprios treinos" on public.workouts
     for all to authenticated
     using ((select auth.uid()) = user_id)
     with check ((select auth.uid()) = user_id);
+
+-- Ficha, registro do dia e ligação do treino com o dia da ficha.
+alter table public.workouts add column if not exists plan_day text check (length(plan_day) between 1 and 40);
+
+create table if not exists public.checkins (
+    user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+    date date not null,
+    feeling smallint not null check (feeling between 1 and 5),
+    sleep_hours numeric(3,1) check (sleep_hours between 0 and 24),
+    weight_kg numeric(4,1) check (weight_kg between 20 and 400),
+    pain boolean not null default false,
+    note text check (length(note) <= 500),
+    primary key (user_id, date)
+);
+
+create table if not exists public.plans (
+    user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+    id uuid not null,
+    name text not null check (length(name) between 1 and 80),
+    items jsonb not null check (
+        case when jsonb_typeof(items) = 'array' then jsonb_array_length(items) between 1 and 100 else false end
+        and pg_column_size(items) < 50000
+    ),
+    used_at timestamptz not null,
+    primary key (user_id, id)
+);
+
+alter table public.checkins enable row level security;
+alter table public.plans enable row level security;
+revoke all on public.checkins, public.plans from anon, authenticated;
+grant select, insert, update, delete on public.checkins, public.plans to authenticated;
+
+drop policy if exists "dono acessa os proprios registros" on public.checkins;
+create policy "dono acessa os proprios registros" on public.checkins
+    for all to authenticated
+    using ((select auth.uid()) = user_id)
+    with check ((select auth.uid()) = user_id);
+
+drop policy if exists "dono acessa as proprias fichas" on public.plans;
+create policy "dono acessa as proprias fichas" on public.plans
+    for all to authenticated
+    using ((select auth.uid()) = user_id)
+    with check ((select auth.uid()) = user_id);

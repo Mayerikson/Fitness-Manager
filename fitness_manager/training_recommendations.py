@@ -53,7 +53,13 @@ def suggest_training(conn, *, exercise: str, training_status: str, goal: str = "
             "plan": None, "requires_human_review": True,
         }
 
-    history = _history(conn, exercise)
+    return suggest_from_history(_history(conn, exercise), exercise=exercise, training_status=training_status,
+                                goal=goal, days_off=days_off, today=today)
+
+
+def suggest_from_history(history: list[dict], *, exercise: str, training_status: str, goal: str = "general",
+                         days_off: int | None = None, today: date | None = None, ranges: dict | None = None) -> dict:
+    """Apply the rules to records already loaded, newest first, from any storage."""
     last_date = None
     if history:
         try:
@@ -62,7 +68,7 @@ def suggest_training(conn, *, exercise: str, training_status: str, goal: str = "
             last_date = None
     computed_days = ((today or date.today()) - last_date).days if last_date else None
     gap = days_off if days_off is not None else computed_days
-    ranges = GOAL_RANGES[goal]
+    ranges = ranges or GOAL_RANGES[goal]
 
     if training_status == "returning" or (training_status == "regular" and gap is not None and gap >= 28):
         plan = {

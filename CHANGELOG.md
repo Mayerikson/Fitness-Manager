@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.0-beta.14 — tudo no Streamlit
+
+- O app do Streamlit registra o treino, sem segundo login. Cada série é salva na hora.
+- **Continuar conectado:** a sessão, nunca a senha, fica em um cookie do navegador até a pessoa sair.
+- **Ficha:** três modelos para começar, edição livre, troca de treino e volta para fichas anteriores. O app sugere o dia seguinte e alternativas quando o aparelho está ocupado.
+- **Meu dia:** como a pessoa está, peso, sono, dor e observação.
+- **Ajustes:** a dica do dia considera histórico, cansaço, sono e dor. A evolução aponta cansaço acumulado, poucos treinos e exercícios parados.
+- **Análise por IA:** texto pronto com as últimas 4 semanas para colar no Claude. Nada é enviado sozinho.
+- Tabelas `checkins` e `plans`, com acesso só do dono. Peso e sono passam a ir para a nuvem quando registrados nesta tela.
+- O app offline vira reserva e passa a receber correções feitas no Streamlit.
+
 ## 5.1.0-beta.13 — um app e um login no celular
 
 - Aba Evolução dentro do app: carga por exercício, treinos por semana e histórico. Funciona sem internet.
