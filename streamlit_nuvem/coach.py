@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -73,6 +74,146 @@ TEMPLATES = {
            "Inferior 2": [("Leg press", 3, "8-12"), ("Elevação pélvica", 3, "8-12"),
                           ("Cadeira flexora", 3, "10-15"), ("Abdominal na polia", 2, "10-15")]}),
 }
+
+
+GOALS = {"hypertrophy": "Ganhar massa", "strength": "Ganhar força", "endurance": "Resistência muscular",
+         "general": "Saúde e condicionamento"}
+EXPERIENCE = {"new": "Estou começando", "returning": "Estou voltando depois de uma pausa", "regular": "Já treino com regularidade"}
+
+
+def personalize(profile: dict) -> tuple[str, list[dict], list[str]]:
+    """Escolhe e ajusta um modelo ao perfil. Devolve nome, ficha e o motivo de cada decisão."""
+    full, split, halves = TEMPLATES
+    wanted, beginner = profile["days_per_week"], profile["experience"] != "regular"
+    name = full if wanted <= 3 else halves if wanted == 4 or beginner else split
+    reasons = [{full: f"Com {wanted} dias por semana, treinar o corpo inteiro repete cada músculo mais vezes.",
+                halves: "Dividir em superior e inferior encaixa bem em 4 dias e deixa cada músculo descansar.",
+                split: f"Com {wanted} dias e experiência, dá para separar por grupos e repetir a sequência."}[name]]
+    if beginner and wanted > 4:
+        reasons.append("Comece com 4 dias. Aumente quando estiver se recuperando bem.")
+    items = [dict(item) for item in TEMPLATES[name]]
+    if beginner:
+        for item in items:
+            item["sets"] = min(item["sets"], 2)
+        reasons.append("Duas séries por exercício no começo, para aprender a técnica e se recuperar.")
+    reps = {"strength": ("5-8", "Repetições baixas nos primeiros exercícios, com mais carga, por causa do objetivo de força."),
+            "endurance": ("12-15", "Repetições mais altas nos primeiros exercícios, por causa do objetivo de resistência.")}
+    if profile["goal"] in reps and not (beginner and profile["goal"] == "strength"):
+        value, reason = reps[profile["goal"]]
+        for day in days(items):
+            for item in [i for i in items if i["day"] == day][:2]:
+                item["reps"] = value
+        reasons.append(reason)
+    elif profile["goal"] == "strength":
+        reasons.append("Antes de buscar cargas altas, firme a técnica com 8 a 12 repetições.")
+    if profile["minutes"] < 45:
+        items = [item for day in days(items) for item in [i for i in items if i["day"] == day][:4]]
+        reasons.append("Até 4 exercícios por dia, para caber no seu tempo.")
+    if profile.get("limitation"):
+        reasons.append("Você informou dor ou lesão. Mostre esta ficha a um profissional antes de começar.")
+    return name, items, reasons
+
+
+def body_fat(profile: dict | None, row: dict) -> float | None:
+    """Estimativa por fita métrica (fórmula da Marinha dos EUA). Pode errar alguns pontos; serve para tendência."""
+    if not profile or not profile.get("sex") or not profile.get("height_cm"):
+        return None
+    waist, neck, hip, height = (float(value) if value is not None else None for value in
+                                (row.get("waist_cm"), row.get("neck_cm"), row.get("hip_cm"), profile["height_cm"]))
+    if waist is None or neck is None:
+        return None
+    if profile["sex"] == "male":
+        if waist <= neck:
+            return None
+        density = 1.0324 - 0.19077 * math.log10(waist - neck) + 0.15456 * math.log10(height)
+    else:
+        if hip is None or waist + hip <= neck:
+            return None
+        density = 1.29579 - 0.35004 * math.log10(waist + hip - neck) + 0.22100 * math.log10(height)
+    value = 495 / density - 450
+    return round(value, 1) if 2 <= value <= 60 else None
+
+
+def change_between(checkins: list[dict], field: str, today: date) -> float | None:
+    """Diferença entre a primeira e a última medida dos últimos 90 dias, com ao menos 14 dias entre elas."""
+    since = (today - timedelta(days=90)).isoformat()
+    rows = [c for c in checkins if c["date"] >= since and c.get(field) is not None]
+    if len(rows) < 2 or (date.fromisoformat(rows[0]["date"]) - date.fromisoformat(rows[-1]["date"])).days < 14:
+        return None
+    return round(float(rows[0][field]) - float(rows[-1][field]), 1)
+
+
+def _best_sets(workouts: list[dict], exercise: str) -> list[tuple]:
+    best = []
+    for workout in workouts:
+        sets = [(e["loadKg"], e["reps"]) for e in workout["entries"] if e["exercise"] == exercise]
+        if sets:
+            best.append(max(sets))
+    return best
+
+
+def _stalled(workouts: list[dict], exercise: str) -> bool:
+    best = _best_sets(workouts, exercise)
+    return len(best) >= 5 and max(best[:3]) <= max(best[3:6])
+
+
+def measures_reading(checkins: list[dict], today: date) -> str | None:
+    """O que as medidas sugerem. Medidas falam mais de alimentação e constância do que da escolha da ficha."""
+    waist, weight = change_between(checkins, "waist_cm", today), change_between(checkins, "weight_kg", today)
+    if waist is None:
+        return None
+    amount = f"{abs(waist):g} cm".replace(".", ",")
+    if waist <= -1:
+        return f"Sua cintura diminuiu {amount}. O conjunto está funcionando; trocar de treino não é necessário por isso."
+    if waist >= 1:
+        extra = " e o peso também subiu" if weight is not None and weight >= 1 else ""
+        return (f"Sua cintura aumentou {amount}{extra}. Isso costuma depender mais da alimentação do que da ficha. "
+                "Trocar de treino dificilmente resolve sozinho.")
+    return "Sua cintura está estável. As medidas não pedem troca de treino."
+
+
+def should_change(plan: dict, workouts: list[dict], checkins: list[dict], profile: dict | None, today: date) -> dict:
+    """É hora de trocar de treino? Devolve veredito, motivos e o que fazer."""
+    start = date.fromisoformat((plan.get("started_at") or plan["used_at"])[:10])
+    weeks = max(0, (today - start).days) // 7
+    done = [w for w in workouts if w["date"] >= start.isoformat()]
+    trained = len({w["date"] for w in done})
+    names = list(dict.fromkeys(item["exercise"] for item in plan["items"]))
+    stalled = [name for name in names if _stalled(done, name)]
+    improving = [name for name in names if len(best := _best_sets(done, name)) >= 2 and best[0] > best[-1]]
+    time = f"há {weeks} semana(s)" if weeks else "há menos de uma semana"
+    reasons = [f"Você está nesta ficha {time}, com {trained} treino(s) feito(s)."]
+    if improving:
+        reasons.append(f"Você melhorou em {len(improving)} exercício(s), como {improving[0]}.")
+    if stalled:
+        reasons.append(f"Pararam de evoluir: {', '.join(stalled)}.")
+    reading = measures_reading(checkins, today)
+    if reading:
+        reasons.append(reading)
+    week = (today - timedelta(days=6)).isoformat()
+    if any(c.get("pain") for c in checkins if c["date"] >= week):
+        return {"answer": "adjust", "title": "Ajuste antes de trocar", "reasons": reasons,
+                "action": "Você marcou dor nesta semana. Troque só o exercício que incomoda e procure um profissional se continuar."}
+    recent = len({w["date"] for w in done if w["date"] > (today - timedelta(days=28)).isoformat()})
+    planned = len(days(plan["items"]))
+    if weeks >= 4 and recent and recent / 4 < planned / 2 and planned > 3:
+        return {"answer": "yes", "title": "Sim, vale trocar", "reasons": reasons,
+                "action": f"Você treina cerca de {recent / 4:.0f} dia(s) por semana, e a ficha tem {planned}. Uma ficha de corpo inteiro "
+                          "combina melhor com a sua rotina."}
+    if stalled and len(stalled) * 2 >= len(names) and weeks >= 6:
+        return {"answer": "yes", "title": "Sim, vale trocar", "reasons": reasons,
+                "action": "Metade ou mais dos exercícios parou. Troque a ficha ou varie os exercícios que pararam."}
+    if trained < 12 or weeks < 6:
+        return {"answer": "no", "title": "Ainda não é hora", "reasons": reasons,
+                "action": "É cedo para saber se a ficha funciona. Complete pelo menos 6 semanas e 12 treinos, subindo a carga aos poucos."}
+    if stalled:
+        return {"answer": "adjust", "title": "Ajuste antes de trocar", "reasons": reasons,
+                "action": "A maior parte ainda funciona. Troque só os exercícios que pararam."}
+    if weeks >= 16:
+        return {"answer": "yes", "title": "Pode trocar, se quiser", "reasons": reasons,
+                "action": "A ficha não parou de funcionar, mas já faz tempo. Variar pode ajudar na motivação. Continuar também serve."}
+    return {"answer": "no", "title": "Não, continue nela", "reasons": reasons,
+            "action": "A ficha ainda está funcionando. Trocar agora faria você recomeçar as cargas sem necessidade."}
 
 
 def video(exercise: str) -> tuple[str, bool]:
@@ -191,12 +332,7 @@ def review(workouts: list[dict], checkins: list[dict], items: list[dict], today:
         notes.append(("Poucos treinos", f"Foram {trained} em 14 dias, e sua ficha tem {planned} dias. Uma ficha de corpo inteiro "
                                         "aproveita melhor os dias em que você consegue ir."))
     for exercise in dict.fromkeys(item["exercise"] for item in items):
-        best = []
-        for workout in workouts:
-            sets = [(e["loadKg"], e["reps"]) for e in workout["entries"] if e["exercise"] == exercise]
-            if sets:
-                best.append(max(sets))
-        if len(best) >= 5 and max(best[:3]) <= max(best[3:6]):
+        if _stalled(workouts, exercise):
             options = alternatives(exercise)
             swap = f" ou troque por {options[0]} por algumas semanas" if options else ""
             notes.append((f"{exercise} parou de evoluir", "Sem melhora nos últimos 3 treinos. Confira sono e técnica, reduza "
@@ -204,16 +340,17 @@ def review(workouts: list[dict], checkins: list[dict], items: list[dict], today:
     return notes
 
 
-def ai_summary(workouts: list[dict], checkins: list[dict], plan: dict | None, today: date) -> str:
+def ai_summary(workouts: list[dict], checkins: list[dict], plan: dict | None, today: date, profile: dict | None = None) -> str:
     """Texto pronto para colar em uma IA, com as últimas quatro semanas."""
     since = (today - timedelta(days=28)).isoformat()
     data = {
-        "ficha": {"nome": plan["name"], "itens": plan["items"]} if plan else None,
+        "perfil": profile,
+        "ficha": {"nome": plan["name"], "inicio": (plan.get("started_at") or plan["used_at"])[:10], "itens": plan["items"]} if plan else None,
         "treinos": [{"data": w["date"], "dia": w.get("plan_day"), "series": w["entries"]}
                     for w in workouts if w["date"] >= since],
         "como_me_senti": [c for c in checkins if c["date"] >= since],
     }
-    return ("Analise meu treino das últimas 4 semanas e sugira ajustes na ficha.\n"
+    return ("Analise meu treino das últimas 4 semanas. Diga primeiro se é hora de mudar a ficha e por quê; depois, sugira ajustes.\n"
             "Explique o motivo de cada mudança e aponte o que os dados não permitem concluir. Não invente cargas. "
             "Se houver dor registrada, não sugira aumento e recomende avaliação profissional.\n"
             "Responda com a ficha ajustada em tabela: Dia, Exercício, Séries, Repetições.\n"

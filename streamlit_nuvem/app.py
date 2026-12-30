@@ -9,7 +9,25 @@ from zoneinfo import ZoneInfo
 import altair as alt
 import streamlit as st
 from cloud import Cloud, CloudError, Demo, SignedOut, describe, exercises, export_document, load_history, weekly_counts
-from coach import CATALOG, FEELINGS, TEMPLATES, advise, ai_summary, alternatives, clean_plan, days, next_day, review, video
+from coach import (
+    CATALOG,
+    EXPERIENCE,
+    FEELINGS,
+    GOALS,
+    TEMPLATES,
+    advise,
+    ai_summary,
+    alternatives,
+    body_fat,
+    clean_plan,
+    days,
+    measures_reading,
+    next_day,
+    personalize,
+    review,
+    should_change,
+    video,
+)
 
 OFFLINE_APP = "https://mayerikson.github.io/Fitness-Manager/"
 COLOR = "#168a5a"
@@ -97,7 +115,8 @@ def today():
 def load():
     if "data" not in st.session_state:
         store = st.session_state.store
-        st.session_state.data = {"workouts": store.workouts(), "checkins": store.checkins(), "plans": store.plans()}
+        st.session_state.data = {"workouts": store.workouts(), "checkins": store.checkins(), "plans": store.plans(),
+                                 "profile": store.profile()}
     return st.session_state.data
 
 
@@ -106,6 +125,69 @@ def done(message):
     st.session_state.pop("data", None)
     st.session_state.toast = message
     st.rerun()
+
+
+# ---------- primeiro acesso ----------
+
+def profile_form(profile, label):
+    """Formulário do perfil. Devolve os dados quando a pessoa envia."""
+    saved = profile or {}
+    with st.form("profile"):
+        experience = st.radio("Como está seu treino hoje?", list(EXPERIENCE), format_func=EXPERIENCE.get,
+                              index=list(EXPERIENCE).index(saved.get("experience", "new")))
+        goal = st.selectbox("Objetivo principal", list(GOALS), format_func=GOALS.get,
+                            index=list(GOALS).index(saved.get("goal", "hypertrophy")))
+        left, right = st.columns(2)
+        week = left.number_input("Dias por semana", 2, 6, saved.get("days_per_week", 3))
+        minutes = right.number_input("Minutos por treino", 20, 180, saved.get("minutes", 60), 5)
+        height = left.number_input("Altura (cm)", 100.0, 250.0, _number(profile, "height_cm"), 1.0, placeholder="Opcional")
+        sex = right.selectbox("Sexo, para estimar gordura", [None, "male", "female"],
+                              index=[None, "male", "female"].index(saved.get("sex")),
+                              format_func={None: "Prefiro não informar", "male": "Masculino", "female": "Feminino"}.get)
+        limitation = st.checkbox("Tenho dor, lesão ou restrição médica", value=bool(saved.get("limitation")))
+        if st.form_submit_button(label, type="primary", width="stretch"):
+            return {"experience": experience, "goal": goal, "days_per_week": int(week), "minutes": int(minutes),
+                    "height_cm": height, "sex": sex, "limitation": limitation}
+    return None
+
+
+def activate(name, items, plan_id=None):
+    """Começa a usar uma ficha a partir de agora."""
+    now = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+    st.session_state.store.save_plan({"id": plan_id or str(uuid4()), "name": name, "items": items, "used_at": now, "started_at": now})
+
+
+def show_items(items):
+    for name in days(items):
+        with st.container(border=True):
+            st.markdown(f"**Treino {name}**" if len(name) <= 2 else f"**{name}**")
+            for item in items:
+                if item["day"] == name:
+                    st.text(f"{item['exercise']} · {item['sets']} × {item['reps']}")
+
+
+def proposal(profile, button):
+    name, items, reasons = personalize(profile)
+    st.markdown(f"**Ficha sugerida para você: {name}**")
+    for reason in reasons:
+        st.markdown(f"- {reason}")
+    show_items(items)
+    if st.button(button, type="primary", width="stretch"):
+        activate(name, items)
+        done("Ficha pronta. Bom treino!")
+
+
+def welcome(data):
+    st.subheader("Vamos montar seu treino")
+    if not data["profile"]:
+        st.write("Responda uma vez. Dá para mudar depois na aba Ficha.")
+        profile = profile_form(None, "Montar meu treino")
+        if profile:
+            st.session_state.store.save_profile(profile)
+            done("Perfil salvo.")
+        return
+    proposal(data["profile"], "Começar com esta ficha")
+    st.caption("Já tem sua própria série? Comece com esta e edite na aba Ficha, ou use um modelo e troque os exercícios.")
 
 
 # ---------- treino ----------
@@ -218,12 +300,19 @@ def my_day(data, day):
         left, right = st.columns(2)
         weight = left.number_input("Peso (kg), se pesou", 20.0, 400.0, _number(saved, "weight_kg"), 0.1, placeholder="Opcional")
         sleep = right.number_input("Horas de sono", 0.0, 24.0, _number(saved, "sleep_hours"), 0.5, placeholder="Opcional")
+        with st.expander("Medidas, a cada 2 semanas"):
+            st.caption("Meça sempre do mesmo jeito: cintura na altura do umbigo, sem apertar; pescoço logo abaixo do pomo de adão.")
+            waist = st.number_input("Cintura (cm)", 40.0, 250.0, _number(saved, "waist_cm"), 0.5, placeholder="Opcional")
+            neck = st.number_input("Pescoço (cm)", 20.0, 80.0, _number(saved, "neck_cm"), 0.5, placeholder="Opcional")
+            hip = _number(saved, "hip_cm")
+            if (data["profile"] or {}).get("sex") == "female":
+                hip = st.number_input("Quadril (cm)", 50.0, 250.0, hip, 0.5, placeholder="Opcional")
         pain = st.checkbox("Estou com dor ou algum sintoma", value=bool(saved and saved["pain"]))
         note = st.text_input("Observação", value=(saved or {}).get("note") or "", max_chars=500, placeholder="Opcional")
         if st.form_submit_button("Salvar meu dia", type="primary", width="stretch"):
             st.session_state.store.save_checkin({
                 "date": day.isoformat(), "feeling": feeling, "weight_kg": weight, "sleep_hours": sleep, "pain": pain,
-                "note": note.strip() or None})
+                "waist_cm": waist, "neck_cm": neck, "hip_cm": hip, "note": note.strip() or None})
             done("Seu dia foi salvo.")
 
 
@@ -265,7 +354,7 @@ def progress(data, day, demo):
         st.caption("Nada pede ajuste agora. Siga a ficha e registre RIR para receber sugestões de carga.")
     with st.expander("Pedir uma análise para a IA"):
         st.write("Copie o texto e cole no Claude. Ele leva sua ficha, treinos, sono, peso e observações das últimas 4 semanas.")
-        st.code(ai_summary(workouts, checkins, plan, day), language=None, wrap_lines=True, height=160)
+        st.code(ai_summary(workouts, checkins, plan, day, data["profile"]), language=None, wrap_lines=True, height=160)
 
     if workouts:
         st.subheader("Carga por exercício")
@@ -274,6 +363,18 @@ def progress(data, day, demo):
     if weights:
         st.subheader("Peso")
         line([{"Data": c["date"], "Peso (kg)": float(c["weight_kg"])} for c in reversed(weights)], "Peso (kg)", "Peso (kg)")
+    waists = [c for c in reversed(checkins) if c.get("waist_cm") is not None]
+    if waists:
+        st.subheader("Cintura")
+        line([{"Data": c["date"], "Cintura (cm)": float(c["waist_cm"])} for c in waists], "Cintura (cm)", "Cintura (cm)")
+        reading = measures_reading(checkins, day)
+        if reading:
+            st.write(reading)
+        estimates = [value for c in waists if (value := body_fat(data["profile"], c)) is not None]
+        if estimates:
+            trend = f", antes {estimates[0]:.0f}%" if len(estimates) > 1 else ""
+            st.caption(f"Gordura corporal estimada pela fita: cerca de {estimates[-1]:.0f}%{trend}. A conta pode errar alguns pontos; "
+                       "olhe a tendência, não o número.")
     if workouts:
         st.subheader("Treinos por semana")
         st.altair_chart(
@@ -297,17 +398,13 @@ def progress(data, day, demo):
 
 # ---------- ficha ----------
 
-def plan_page(data):
-    store = st.session_state.store
-    plan = data["plans"][0] if data["plans"] else None
-
-    def use(name, items, plan_id=None):
-        store.save_plan({"id": plan_id or str(uuid4()), "name": name, "items": items,
-                         "used_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds")})
-
-    if plan:
-        st.subheader(plan["name"])
-        st.caption("Edite à vontade: mude séries, troque exercícios, apague ou acrescente linhas. Depois, salve.")
+def plan_page(data, day):
+    plan, profile = data["plans"][0], data["profile"]
+    if not profile:
+        st.info("Para uma ficha feita para você, abra as opções de treino no fim desta aba e responda ao perfil.")
+    st.subheader(plan["name"])
+    with st.expander("Editar esta ficha"):
+        st.caption("Mude séries, troque exercícios, apague ou acrescente linhas. Depois, salve.")
         rows = [{"Dia": i["day"], "Exercício": i["exercise"], "Séries": i["sets"], "Repetições": i["reps"]} for i in plan["items"]]
         edited = st.data_editor(rows, num_rows="dynamic", hide_index=True, width="stretch", key=f"plan-{plan['id']}-{plan['used_at']}",
                                 column_config={"Séries": st.column_config.NumberColumn(min_value=1, max_value=20, step=1)})
@@ -318,24 +415,48 @@ def plan_page(data):
             except ValueError as exc:
                 st.error(str(exc))
             else:
-                use(name.strip() or plan["name"], items, plan["id"])
+                # Editar não reinicia a contagem de semanas da ficha.
+                st.session_state.store.save_plan({
+                    "id": plan["id"], "name": name.strip() or plan["name"], "items": items,
+                    "used_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+                    "started_at": plan.get("started_at") or plan["used_at"]})
                 done("Ficha salva.")
+    show_items(plan["items"])
 
-    st.subheader("Trocar de treino" if plan else "Escolha sua ficha")
-    st.caption("São modelos gerais para começar e adaptar. Trocar não apaga a ficha atual nem o histórico.")
-    model = st.selectbox("Modelo", list(TEMPLATES))
-    st.dataframe([{"Dia": i["day"], "Exercício": i["exercise"], "Séries": i["sets"], "Repetições": i["reps"]}
-                  for i in TEMPLATES[model]], hide_index=True, width="stretch")
-    if st.button("Usar este modelo", type="secondary" if plan else "primary"):
-        use(model, TEMPLATES[model])
-        done("Ficha escolhida. O treino de hoje já mudou.")
-    older = data["plans"][1:]
-    if older:
-        old = st.selectbox("Voltar para uma ficha anterior", older, index=None, placeholder="Escolha",
-                           format_func=lambda p: f"{p['name']} (usada em {p['used_at'][8:10]}/{p['used_at'][5:7]})")
-        if old and st.button("Usar ficha anterior"):
-            use(old["name"], old["items"], old["id"])
-            done("Ficha anterior de volta.")
+    st.subheader("Quero mudar de treino")
+    verdict = should_change(plan, data["workouts"], data["checkins"], profile, day)
+    box = {"yes": st.success, "adjust": st.warning, "no": st.info}[verdict["answer"]]
+    box(f"**{verdict['title']}.** {verdict['action']}")
+    for reason in verdict["reasons"]:
+        st.markdown(f"- {reason}")
+    if measures_reading(data["checkins"], day) is None:
+        st.caption("Para eu considerar suas medidas, registre a cintura em Meu dia pelo menos duas vezes, com 2 semanas de intervalo.")
+    st.caption("São regras gerais, não uma avaliação profissional. A decisão é sua.")
+
+    with st.expander("Mudar mesmo assim" if verdict["answer"] == "no" else "Ver opções de treino"):
+        choices = {"Sugestão pelo meu perfil": None} | {name: name for name in TEMPLATES}
+        if data["plans"][1:]:
+            choices["Uma ficha que já usei"] = "old"
+        choice = st.radio("O que você quer usar?", list(choices))
+        if choices[choice] is None:
+            changed = profile_form(profile, "Atualizar perfil")
+            if changed:
+                st.session_state.store.save_profile(changed)
+                done("Perfil atualizado.")
+            if profile:
+                proposal(profile, "Usar a ficha sugerida")
+        elif choices[choice] == "old":
+            old = st.selectbox("Ficha", data["plans"][1:],
+                               format_func=lambda p: f"{p['name']} (usada em {p['used_at'][8:10]}/{p['used_at'][5:7]})")
+            show_items(old["items"])
+            if st.button("Usar esta ficha"):
+                activate(old["name"], old["items"], old["id"])
+                done("Ficha trocada.")
+        else:
+            show_items(TEMPLATES[choice])
+            if st.button("Usar este modelo"):
+                activate(choice, TEMPLATES[choice])
+                done("Ficha trocada. O treino de hoje já mudou.")
 
 
 # ---------- página ----------
@@ -363,6 +484,11 @@ if st.session_state.get("toast"):
     st.toast(st.session_state.pop("toast"))
 try:
     data, day = load(), today()
+    if not demo:
+        write_cookie(store.refresh_token if st.session_state.get("remember") else "")
+    if not data["plans"]:
+        welcome(data)
+        st.stop()
     tabs = st.tabs(["Treino", "Meu dia", "Evolução", "Ficha"])
     with tabs[0]:
         training(data, day)
@@ -371,15 +497,11 @@ try:
     with tabs[2]:
         progress(data, day, demo)
     with tabs[3]:
-        plan_page(data)
+        plan_page(data, day)
 except SignedOut as exc:
     forget(str(exc))
     st.rerun()
 except CloudError as exc:
     st.error(str(exc))
 if not demo:
-    if st.session_state.get("remember"):
-        write_cookie(store.refresh_token)
-    else:
-        write_cookie("")
     st.caption(f"Conectado como {store.email}. Academia sem internet? Use o [app reserva]({OFFLINE_APP}): ele envia depois.")

@@ -2,7 +2,7 @@
 
 O app do Streamlit é a tela principal: treino, meu dia, evolução e ficha, com um login só. O app offline é a reserva para quando não há internet na academia; ele envia os treinos depois.
 
-Vão para o seu banco privado: treinos, ficha e o que você registrar em **Meu dia** (como se sente, peso, sono, dor e observação). O que está no SQLite do PC, como medidas e alimentação, continua só no PC.
+Vão para o seu banco privado: treinos, ficha e o que você registrar em **Meu dia** (como se sente, peso, medidas, sono, dor e observação), além do perfil. O que está no SQLite do PC, como alimentação e registros antigos, continua só no PC.
 
 Os nomes dos menus podem mudar um pouco nos sites.
 
