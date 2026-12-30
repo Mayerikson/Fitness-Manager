@@ -73,6 +73,62 @@ class CoachTests(unittest.TestCase):
         self.assertIn("Supino parou de evoluir",
                       [t for t, _ in self.coach.review(self.workouts(1, 3, 5, 8, 10, 12), [], items, TODAY)])
 
+    def profile(self, **changes):
+        return {"sex": "male", "height_cm": 175, "goal": "hypertrophy", "experience": "regular", "days_per_week": 3,
+                "minutes": 60, "limitation": False} | changes
+
+    def test_personalize_fits_the_profile(self):
+        c = self.coach
+        full, split, halves = c.TEMPLATES
+        self.assertEqual(c.personalize(self.profile())[0], full)
+        self.assertEqual(c.personalize(self.profile(days_per_week=4))[0], halves)
+        self.assertEqual(c.personalize(self.profile(days_per_week=6))[0], split)
+        name, items, reasons = c.personalize(self.profile(days_per_week=6, experience="new", minutes=30, limitation=True))
+        self.assertEqual(name, halves)
+        self.assertEqual(max(i["sets"] for i in items), 2)
+        self.assertEqual(max(sum(i["day"] == d for i in items) for d in c.days(items)), 4)
+        self.assertIn("profissional", " ".join(reasons))
+        self.assertEqual(c.personalize(self.profile(goal="strength"))[1][0]["reps"], "5-8")
+        self.assertEqual(c.personalize(self.profile(goal="strength", experience="new"))[1][0]["reps"], "8-12")
+        self.assertEqual(c.TEMPLATES[full][0]["sets"], 3)  # o modelo original não muda
+
+    def test_body_fat_estimate(self):
+        man = {"waist_cm": 88, "neck_cm": 39, "hip_cm": None}
+        self.assertAlmostEqual(self.coach.body_fat(self.profile(), man), 18.4, delta=0.2)
+        woman = {"waist_cm": 75, "neck_cm": 33, "hip_cm": 98}
+        self.assertAlmostEqual(self.coach.body_fat(self.profile(sex="female", height_cm=165), woman), 28.4, delta=0.1)
+        self.assertIsNone(self.coach.body_fat(self.profile(sex="female"), man))
+        self.assertIsNone(self.coach.body_fat(self.profile(sex=None), man))
+        self.assertIsNone(self.coach.body_fat(None, man))
+        self.assertIsNone(self.coach.body_fat(self.profile(), {"waist_cm": 39, "neck_cm": 39}))
+
+    def verdict(self, started, workouts, checkins=(), items=1):
+        plan = {"started_at": (TODAY - timedelta(days=started)).isoformat(), "used_at": TODAY.isoformat(),
+                "items": [{"day": str(n), "exercise": "Supino", "sets": 3, "reps": "8-12"} for n in range(items)]}
+        return self.coach.should_change(plan, workouts, list(checkins), None, TODAY)
+
+    def growing(self, *ago):
+        return [w for n in ago for w in self.workouts(n, load=60 - n / 2)]
+
+    def test_should_change_explains_why(self):
+        self.assertEqual(self.verdict(10, self.growing(1, 4))["title"], "Ainda não é hora")
+        self.assertEqual(self.verdict(60, self.growing(*range(1, 50, 3)))["title"], "Não, continue nela")
+        self.assertEqual(self.verdict(60, self.workouts(*range(1, 50, 3)))["answer"], "yes")
+        self.assertEqual(self.verdict(130, self.growing(*range(1, 100, 4)))["title"], "Pode trocar, se quiser")
+        pain = [{"date": TODAY.isoformat(), "pain": True, "feeling": 3}]
+        self.assertEqual(self.verdict(60, self.workouts(*range(1, 50, 3)), pain)["answer"], "adjust")
+        self.assertIn("corpo inteiro", self.verdict(40, self.growing(3, 10, 17, 24), items=6)["action"])
+
+    def test_measures_point_to_diet_not_to_the_plan(self):
+        def rows(first, last, days=20):
+            return [{"date": TODAY.isoformat(), "waist_cm": last, "weight_kg": 82},
+                    {"date": (TODAY - timedelta(days=days)).isoformat(), "waist_cm": first, "weight_kg": 80}]
+        read = self.coach.measures_reading
+        self.assertIn("diminuiu 2 cm", read(rows(90, 88), TODAY))
+        self.assertIn("alimentação", read(rows(88, 90), TODAY))
+        self.assertIn("estável", read(rows(88, 88.5), TODAY))
+        self.assertIsNone(read(rows(88, 90, days=5), TODAY))
+
     def test_ai_summary_has_only_the_last_four_weeks(self):
         text = self.coach.ai_summary(self.workouts(1, 40), [], None, TODAY)
         self.assertEqual(len(json.loads(text.rsplit("\n\n", 1)[1])["treinos"]), 1)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.1.0-beta.15 — perfil no primeiro acesso e resposta para "é hora de mudar?"
+
+- Primeiro acesso: perguntas sobre experiência, objetivo, dias e tempo, e uma ficha sugerida com o motivo de cada escolha.
+- **Quero mudar de treino:** responde sim, ajuste ou ainda não, com base em semanas de uso, treinos feitos, cargas, frequência, dor e medidas. A pessoa pode trocar mesmo assim.
+- Medidas de cintura, pescoço e quadril, com gráfico e estimativa de gordura por fita métrica, tratada como tendência.
+- Quando a cintura sobe, o app explica que isso costuma depender mais da alimentação do que da ficha. Não há módulo de dieta.
+- Tabela `profiles` e novas colunas em `checkins` e `plans`.
+
 ## 5.1.0-beta.14 — tudo no Streamlit
 
 - O app do Streamlit registra o treino, sem segundo login. Cada série é salva na hora.

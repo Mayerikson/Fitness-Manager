@@ -66,3 +66,28 @@ create policy "dono acessa as proprias fichas" on public.plans
     for all to authenticated
     using ((select auth.uid()) = user_id)
     with check ((select auth.uid()) = user_id);
+
+-- Perfil do primeiro acesso, medidas e início de cada ficha.
+create table if not exists public.profiles (
+    user_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+    sex text check (sex in ('male','female')),
+    height_cm numeric(4,1) check (height_cm between 100 and 250),
+    goal text not null check (goal in ('general','hypertrophy','strength','endurance')),
+    experience text not null check (experience in ('new','returning','regular')),
+    days_per_week smallint not null check (days_per_week between 2 and 6),
+    minutes smallint not null check (minutes between 20 and 180),
+    limitation boolean not null default false
+);
+alter table public.profiles enable row level security;
+revoke all on public.profiles from anon, authenticated;
+grant select, insert, update, delete on public.profiles to authenticated;
+drop policy if exists "dono acessa o proprio perfil" on public.profiles;
+create policy "dono acessa o proprio perfil" on public.profiles
+    for all to authenticated
+    using ((select auth.uid()) = user_id)
+    with check ((select auth.uid()) = user_id);
+
+alter table public.checkins add column if not exists waist_cm numeric(4,1) check (waist_cm between 40 and 250);
+alter table public.checkins add column if not exists neck_cm numeric(4,1) check (neck_cm between 20 and 80);
+alter table public.checkins add column if not exists hip_cm numeric(4,1) check (hip_cm between 50 and 250);
+alter table public.plans add column if not exists started_at timestamptz;

@@ -93,17 +93,24 @@ class Cloud:
                 return rows
 
     def _save(self, name: str, key: str, row: dict) -> None:
-        self._table("POST", name, params={"on_conflict": f"user_id,{key}"}, json=row,
+        self._table("POST", name, params={"on_conflict": f"user_id,{key}".rstrip(",")}, json=row,
                     headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
 
     def workouts(self) -> list[dict]:
         return self._rows("workouts", "id,date,started_at,completed_at,entries,plan_day", "date.desc,started_at.desc")
 
     def checkins(self) -> list[dict]:
-        return self._rows("checkins", "date,feeling,sleep_hours,weight_kg,pain,note", "date.desc")
+        return self._rows("checkins", "date,feeling,sleep_hours,weight_kg,pain,note,waist_cm,neck_cm,hip_cm", "date.desc")
 
     def plans(self) -> list[dict]:
-        return self._rows("plans", "id,name,items,used_at", "used_at.desc")
+        return self._rows("plans", "id,name,items,used_at,started_at", "used_at.desc")
+
+    def profile(self) -> dict | None:
+        rows = self._rows("profiles", "sex,height_cm,goal,experience,days_per_week,minutes,limitation", "user_id")
+        return rows[0] if rows else None
+
+    def save_profile(self, row: dict) -> None:
+        self._save("profiles", "", row)
 
     def save_workout(self, row: dict) -> None:
         self._save("workouts", "id", row)
@@ -135,9 +142,13 @@ class Demo:
         self._workouts = demo_workouts(today)
         self._checkins = [{"date": (today - timedelta(days=n)).isoformat(), "feeling": (4, 3, 5, 4, 2, 3)[n % 6],
                            "sleep_hours": (7.5, 6, 8)[n % 3], "weight_kg": round(80 + n * 0.05 + (n % 3) * 0.2, 1),
-                           "pain": False, "note": None} for n in range(1, 40, 2)]
+                           "pain": False, "note": None, "waist_cm": round(88 + n * 0.06, 1) if n % 14 == 1 else None,
+                           "neck_cm": 39.0 if n % 14 == 1 else None, "hip_cm": None} for n in range(1, 60, 2)]
+        self._profile = {"sex": "male", "height_cm": 175, "goal": "hypertrophy", "experience": "regular",
+                         "days_per_week": 3, "minutes": 60, "limitation": False}
         name = next(iter(TEMPLATES))
-        self._plans = [{"id": "demo", "name": name, "items": TEMPLATES[name], "used_at": today.isoformat()}]
+        self._plans = [{"id": "demo", "name": name, "items": TEMPLATES[name], "used_at": today.isoformat(),
+                        "started_at": (today - timedelta(days=30)).isoformat()}]
 
     def workouts(self):
         return sorted(self._workouts, key=lambda row: (row["date"], row["started_at"]), reverse=True)
@@ -147,6 +158,12 @@ class Demo:
 
     def plans(self):
         return sorted(self._plans, key=lambda row: row["used_at"], reverse=True)
+
+    def profile(self):
+        return self._profile
+
+    def save_profile(self, row):
+        self._profile = row
 
     def save_workout(self, row):
         self._workouts = [w for w in self._workouts if w["id"] != row["id"]] + [row]
