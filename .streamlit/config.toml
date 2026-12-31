@@ -1,12 +1,19 @@
 # Visual do app. As cores acompanham o app offline; o modo escuro segue o aparelho.
 [client]
-toolbarMode = "viewer"
+toolbarMode = "minimal"
+
+[server]
+# Serve as letras do app (streamlit_nuvem/static), sem depender do Google Fonts.
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false
 
 [theme]
 baseRadius = "0.75rem"
+font = "Barlow, sans-serif"
+headingFont = "Barlow Condensed, sans-serif"
+baseFontSize = 17
 
 [theme.light]
 primaryColor = "#17694a"
@@ -19,3 +26,27 @@ primaryColor = "#25895f"
 backgroundColor = "#101a17"
 secondaryBackgroundColor = "#1a2824"
 textColor = "#eef5ec"
+
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/barlow-latin-400-normal.woff2"
+style = "normal"
+weight = 400
+
+[[theme.fontFaces]]
+family = "Barlow"
+url = "app/static/barlow-latin-600-normal.woff2"
+style = "normal"
+weight = 600
+
+[[theme.fontFaces]]
+family = "Barlow Condensed"
+url = "app/static/barlow-condensed-latin-600-normal.woff2"
+style = "normal"
+weight = 600
+
+[[theme.fontFaces]]
+family = "Barlow Condensed"
+url = "app/static/barlow-condensed-latin-700-normal.woff2"
+style = "normal"
+weight = 700

@@ -41,6 +41,7 @@ import cloud
 import conta
 import ia
 import streamlit as st
+import visual
 from cloud import Cloud, CloudError, Demo, SignedOut, describe, exercises, export_document, load_history, weekly_counts
 from coach import (
     ADVANCED,
@@ -457,10 +458,11 @@ def update_plan(plan, items, name=None):
 def show_items(items):
     for name in days(items):
         with st.container(border=True):
-            st.markdown(f"**Treino {name}**" if len(name) <= 2 else f"**{name}**")
-            for item in items:
-                if item["day"] == name:
-                    st.text(f"{item['exercise']} · {item['sets']} × {item['reps']}")
+            st.subheader(f"Treino {name}" if len(name) <= 2 else name, anchor=False)
+            works = focus(items, name)
+            if works:
+                st.caption(works[0].upper() + works[1:])
+            st.html(visual.moves([item for item in items if item["day"] == name]))
 
 
 def show_tips(profile):
@@ -694,22 +696,22 @@ def how_i_am(checkin, day):
 def rest_timer(started, seconds):
     """Cronômetro com alarme. Começa sozinho quando uma série é salva, ou pelo botão. Roda no aparelho, sem falar com o servidor."""
     start = str(int(started.timestamp() * 1000)) if started else "0"
-    st.iframe(TIMER.replace("START", start).replace("SECONDS", str(int(seconds))), height=132)
+    st.iframe(TIMER.replace("START", start).replace("SECONDS", str(int(seconds))), height=112)
 
 
 TIMER = """<style>
-:root{color-scheme:light dark}body{margin:0;font:600 16px system-ui,sans-serif;color:#12231e}
+:root{color-scheme:light dark}body{margin:0;background:#fbfcf9;font:600 16px system-ui,sans-serif;color:#12231e}
 #top{display:flex;align-items:center;gap:12px;height:56px}#time{font-size:40px;font-variant-numeric:tabular-nums}
 #label{flex:1;font-weight:400;font-size:15px}#row{display:flex;gap:8px}button{flex:1;font:inherit;font-size:15px;min-height:48px;padding:0 8px;
 border-radius:12px;border:1px solid #9bb0a5;background:transparent;color:inherit}#main{background:#17694a;border-color:#17694a;color:#fff}
 .end #time{color:#17694a}.end #main{background:#b3261e;border-color:#b3261e}#sound{flex:none}
-@media(prefers-color-scheme:dark){body{color:#eef5ec}.end #time{color:#7fd6ab}}[hidden]{display:none!important}</style>
+@media(prefers-color-scheme:dark){body{color:#eef5ec;background:#101a17}.end #time{color:#7fd6ab}}[hidden]{display:none!important}</style>
 <div id="box"><div id="top"><span id="time" role="timer"></span><span id="label" role="status"></span><button id="sound" hidden>Ligar som</button></div>
 <div id="row"><button id="main"></button><button id="again">Reiniciar</button><button id="more">+30 s</button></div></div>
 <script>
 const $=(id)=>document.getElementById(id),total=SECONDS*1000,start=START;
 let end=start+total,left=total,mode=start&&Date.now()<end?"run":"idle",bell=null;
-let audio=null;try{audio=new AudioContext()}catch{}
+let audio=null;try{if(navigator.audioSession)navigator.audioSession.type='transient'}catch{}try{audio=new AudioContext()}catch{}
 const quiet=()=>!audio||audio.state!=="running";
 function unlock(){if(audio&&quiet())audio.resume().then(draw).catch(()=>{})}
 function beep(){try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch{}
@@ -803,15 +805,31 @@ def video_card(data, exercise):
 
 def ready_to_start(items, chosen, day):
     """Antes de começar: o que o treino trabalha e o que tem nele."""
-    works = focus(items, chosen)
-    if works:
-        st.markdown(f"**Hoje trabalha:** {works}.")
-    for item in items:
-        st.text(f"{item['exercise']} · {item['sets']} × {item['reps']}")
-    encourage(day)
+    st.html(visual.day_panel(day_title(chosen), focus(items, chosen), items))
     if st.button("Vamos treinar", type="primary", icon=":material/fitness_center:", width="stretch"):
         st.session_state[f"started-{day}"] = True
         st.rerun()
+    encourage(day)
+    music()
+
+
+STYLES = {"Eletrônica": "treino eletronica", "Rock": "rock treino", "Funk": "funk treino", "Sertanejo": "sertanejo academia",
+          "Hip-hop": "hip hop workout", "Gospel": "gospel treino"}
+
+
+def music():
+    """Abre a busca no aplicativo de música da pessoa. O app não se conecta à conta dela."""
+    with st.expander("Música para treinar", icon=":material/headphones:"):
+        style = st.pills("Que ritmo hoje?", list(STYLES), default="Eletrônica", required=True, key="music-style")
+        search = quote_plus(STYLES[style])
+        with st.container(horizontal=True):
+            st.link_button("Abrir no Spotify", f"https://open.spotify.com/search/{search.replace('+', '%20')}/playlists")
+            st.link_button("Abrir no YouTube Music", f"https://music.youtube.com/search?q={search}")
+        st.caption("Escolha a lista, dê play e volte para cá. A música continua no outro aplicativo.")
+
+
+def day_title(name):
+    return name if len(name) > 2 else f"Treino {name}"
 
 
 def training(data, day):
@@ -829,7 +847,7 @@ def training(data, day):
     with st.container(horizontal=True):
         if not waiting:
             with st.popover(f"Hoje: {FEELINGS[checkin['feeling']].lower()}" if checkin else "Como estou hoje?",
-                            icon=":material/mic:", type="secondary" if checkin else "primary"):
+                            icon=":material/mood:"):
                 how_i_am(checkin, day)
         with st.popover("Trocar treino", icon=":material/swap_horiz:"):
             chosen = st.segmented_control("Qual treino fazer?", options, default=suggested, required=True,
@@ -838,7 +856,9 @@ def training(data, day):
         st.info(f"Hoje sugiro o treino **{suggested}** em vez do **{original}**, por causa da dor que você marcou.")
     today_plan = adapt_day(plan["items"] if plan else [], chosen, checkin, data["library"])
     items = today_plan["items"]
-    header.subheader(chosen if len(chosen) > 2 else f"Treino {chosen}", anchor=False)
+    starting = items and not entries and not st.session_state.get(f"started-{day}")
+    if not starting:  # antes de começar, o painel já traz o nome do treino
+        header.subheader(day_title(chosen), anchor=False)
     if today_plan["title"] and today_plan["title"] != "Treino completo" and (chosen != "Avulso" or checkin.get("alert")):
         box = st.error if checkin.get("alert") else st.warning
         box(f"**{today_plan['title']}.** {today_plan['text']}")
@@ -846,7 +866,7 @@ def training(data, day):
             show_entries(current, entries)
             return
 
-    if items and not entries and not st.session_state.get(f"started-{day}"):
+    if starting:
         ready_to_start(items, chosen, day)
         return
 
@@ -861,8 +881,7 @@ def training(data, day):
             counts[item["exercise"]] = counts.get(item["exercise"], 0) + swapped
         targets = {item["exercise"]: advise(data["workouts"], item, checkin, day)["sets"] for item in items}
         pending = next((name for name, sets in targets.items() if counts.get(name, 0) < sets), None)
-        ready = sum(counts.get(name, 0) >= sets for name, sets in targets.items())
-        header.progress(sum(min(counts.get(name, 0), sets) for name, sets in targets.items()) / sum(targets.values()), text=f"{ready} de {len(targets)} exercícios")
+        progress_bar = header.empty()
         if not pending:
             finished(entries, data, day)
             pending = items[-1]["exercise"]
@@ -874,6 +893,7 @@ def training(data, day):
         exercise = register.selectbox(
             "Exercício", names, index=names.index(pending), key=f"exercise-{chosen}-{pending}-{len(entries)}",
             format_func=lambda name: f"{name} ({counts.get(name, 0)}/{targets[name]})")
+        progress_bar.html(visual.loaded_bar([counts.get(name, 0) for name in names], [targets[name] for name in names], names.index(exercise)))
         item = next(i for i in items if i["exercise"] == exercise)
         others = [name for name in alternatives(exercise) if not hurts(name, checkin, data["library"])]
         if others:
@@ -894,22 +914,23 @@ def training(data, day):
 
     exercise = item["exercise"]
     tip = advise(data["workouts"], item, checkin, day)
-    register.markdown(f"**{exercise}** · {tip['sets']} séries de {tip['reps']}  \n**{tip['title']}.** {tip['text']}")
+    made = sum(entry["exercise"] == exercise for entry in entries)
+    register.html(visual.current_move(exercise, made + 1, tip["sets"], tip["reps"]))
+    register.markdown(f"**{tip['title']}.** {tip['text']}")
     with register:
         video_card(data, exercise)
     with extras:
+        music()
         st.caption("Sugestão geral baseada nos seus registros. Não substitui um profissional.")
 
     last = next((e for e in reversed(entries) if e["exercise"] == exercise), None)
-    with register, st.form(f"set-{exercise}-{len(entries)}"):
-        with st.container(horizontal=True):
-            left, middle = st.container(width=140), st.container(width=140)
-        right = st.container()
-        reps = left.number_input("Repetições", 1, 300, last["reps"] if last else int(item["reps"].split("-")[-1]))
-        kilos = middle.number_input("Carga (kg)", 0.0, 1000.0, float(last["loadKg"] if last else tip["load"] or 0), 0.5, format="%0.1f")
-        rir = right.selectbox("Quantas sobraram?", [None, 0, 1, 2, 3, 4, 5],
-                              format_func=lambda value: {None: "Não sei", 0: "0 (falha)", 5: "5 ou mais"}.get(value, str(value)),
-                              help="Repetições que você ainda conseguiria fazer. Ajuda a decidir quando subir a carga.")
+    with register, st.container(key="set-form"), st.form(f"set-{exercise}-{len(entries)}"):
+        with st.container(horizontal=True, key="load"):
+            reps = st.number_input("Repetições", 1, 300, last["reps"] if last else int(item["reps"].split("-")[-1]))
+            kilos = st.number_input("Carga (kg)", 0.0, 1000.0, float(last["loadKg"] if last else tip["load"] or 0), 0.5, format="%0.1f")
+        rir = st.segmented_control("Quantas ainda dava para fazer?", [0, 1, 2, 3, 4, 5], format_func=lambda value: "5+" if value == 5 else str(value),
+                                   width="stretch", help="Repetições que sobraram. Zero é quando não dava mais nenhuma. Ajuda a decidir quando "
+                                                         "subir a carga. Não sabe? Deixe sem marcar.")
         if st.form_submit_button("Salvar série", type="primary", width="stretch"):
             entry = {"exercise": exercise, "reps": int(reps), "loadKg": round(float(kilos), 2)}
             if rir is not None:
@@ -1279,12 +1300,7 @@ def show_method(name):
 # ---------- página ----------
 
 st.set_page_config(page_title="Fitness Manager", page_icon=str(ICON) if ICON.exists() else None, layout="centered")
-st.html("""<style>
-[data-testid="stMainBlockContainer"]{padding-top:3.5rem;padding-bottom:4rem}
-[data-testid="InputInstructions"]{display:none}
-[data-testid="stBaseButton-primary"],[data-testid="stBaseButton-secondary"],[data-testid="stBaseButton-primaryFormSubmit"],
-[data-testid="stBaseButton-secondaryFormSubmit"],[data-testid="stPopoverButton"]{min-height:2.9rem}
-</style>""")
+st.html(visual.CSS)
 if "store" not in st.session_state:
     login()
     st.stop()
@@ -1307,16 +1323,14 @@ def open_page(name):
     st.session_state.page = name
 
 
-with st.container(horizontal=True, vertical_alignment="center"):
-    if ICON.exists():
-        st.image(str(ICON), width=36)
-    st.markdown("**Fitness Manager**")
+with st.container(horizontal=True, vertical_alignment="center", key="topbar"):
     with st.popover("Menu", icon=":material/menu:", key=f"menu-{st.session_state.get('page')}"):
         update = st.button("Atualizar", width="stretch")
         st.button("Como usar", width="stretch", on_click=open_page, args=("ajuda",))
         st.button("Modo inteligente", width="stretch", on_click=open_page, args=("inteligente",))
         st.button("Conta e privacidade", width="stretch", on_click=open_page, args=("conta",))
         exit_app = st.button("Sair", width="stretch")
+    st.markdown("Fitness Manager")
 if update:
     st.session_state.pop("data", None)
 if exit_app:
@@ -1351,7 +1365,8 @@ try:
     if not data["plans"]:
         welcome(data, day)
         st.stop()
-    tabs = st.tabs(["Treino", "Meu dia", "Evolução", "Ficha", "Vídeos"])
+    tabs = st.tabs([":material/fitness_center: Treino", ":material/favorite: Meu dia", ":material/trending_up: Evolução",
+                    ":material/assignment: Ficha", ":material/play_circle: Vídeos"])
     with tabs[0]:
         if data["profile"] and data["profile"].get("limitation") and not conta.cleared(data["privacy"]):
             medical_reminder(data)

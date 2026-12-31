@@ -24,7 +24,7 @@ Registro pessoal de musculação, alimentação, medidas e corrida, em portuguê
 
 Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios e materiais do curso privado. Exemplos e testes usam só dados fictícios.
 
-## Verificação da 5.1.0-beta.32 (30/12/2026)
+## Verificação da 5.1.0-beta.33 (30/12/2026)
 
 | Status | Item | Evidência |
 | --- | --- | --- |
@@ -48,10 +48,12 @@ Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios
 | PASS | Entrevista nova, avisos médicos, alimentação e vídeos automáticos | testes de regra, tela e PostgreSQL 16; Chromium em 390 px, com dados fictícios |
 | PASS | Treino guiado, troca de vídeo e cronômetro com alarme | testes de tela; Chromium em 390 px: iniciar, parar, continuar, reiniciar, +30 s, tocar e desligar |
 | PASS | Chave própria do Gemini, guardada no navegador | Chromium com teste de chave simulado: grava, volta ao recarregar, some ao sair |
+| PASS | Visual novo | Chromium 390 x 844, claro e escuro, com dados fictícios |
+| NOT_RUN | Alarme tocando junto com a música do celular | aguarda o dono |
 | NOT_RUN | Criar e usar uma chave gratuita real pelo passo a passo | aguarda o dono |
 | NOT_RUN | Alarme em iPhone e Android físicos | aguarda o dono |
 | NOT_RUN | E-mail real de "Esqueci minha senha" | aguarda o dono configurar o Supabase e o `reset_url` |
-| PASS | SQL da beta.32 no projeto real | o dono executou e o Supabase respondeu com sucesso |
+| PASS | SQL da beta.33 no projeto real | o dono executou e o Supabase respondeu com sucesso |
 | NOT_RUN | Segunda etapa no projeto real | aguarda o dono ligar com o próprio autenticador |
 | NOT_RUN | Celular físico, Safari, Windows, bot real do Telegram, transcrição real e GitHub Actions | fora do ambiente desta verificação |
 
