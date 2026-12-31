@@ -206,6 +206,53 @@ def workout_summary(entries: list[dict], workouts: list[dict], today: date) -> d
             "records": [name for name, load in now.items() if name in best and load > best[name]]}
 
 
+def _records(workouts: list[dict], first: str, last: str) -> list[str]:
+    """Exercícios em que a maior carga do período passou de tudo o que veio antes."""
+    before: dict[str, float] = {}
+    during: dict[str, float] = {}
+    for workout in workouts:
+        target = before if workout["date"] < first else during if workout["date"] <= last else {}
+        for entry in workout["entries"]:
+            target[entry["exercise"]] = max(target.get(entry["exercise"], 0), entry["loadKg"])
+    return [name for name, load in during.items() if name in before and load > before[name]]
+
+
+def week_summary(workouts: list[dict], cardio: list[dict], items: list[dict], today: date) -> tuple[str, str | None]:
+    """A semana (de segunda a domingo) em uma frase, e a anterior, quando já havia registros. Informa, não cobra."""
+    def count(number, one, many):
+        return f"{number} {one if number == 1 else many}"
+
+    def read(monday, planned):
+        first, last = monday.isoformat(), (monday + timedelta(days=6)).isoformat()
+        trained = len({w["date"] for w in workouts if first <= w["date"] <= last})
+        minutes = sum(c["minutes"] for c in cardio if first <= c["date"] <= last)
+        records = _records(workouts, first, last)
+        if planned and trained < planned:
+            text = f"{trained} de {count(planned, 'treino', 'treinos')} da ficha"
+        else:
+            text = count(trained, "treino", "treinos") + (", a ficha completa" if planned else "")
+        parts = [text, f"{count(minutes, 'minuto', 'minutos')} de cardio"]
+        if records:
+            parts.append(count(len(records), "recorde de carga", "recordes de carga"))
+        return parts, records
+
+    def sentence(parts):
+        # A vírgula fecha o aposto de "3 treinos, a ficha completa, e ...".
+        glue = ", e " if len(parts) == 2 and "," in parts[0] else " e "
+        return ", ".join(parts[:-1]) + glue + parts[-1]
+
+    monday = today - timedelta(days=today.weekday())
+    parts, records = read(monday, len(days(items)))
+    now = f"Nesta semana: {sentence(parts)}" + (f" ({', '.join(records)})" if 0 < len(records) <= 2 else "") + "."
+    previous = monday - timedelta(days=7)
+    dates = [row["date"] for row in [*workouts, *cardio]]
+    if not any(day < monday.isoformat() for day in dates):
+        return now, None
+    if not any(previous.isoformat() <= day < monday.isoformat() for day in dates):
+        return now, "Na semana passada, nada registrado."
+    return now, f"Na semana passada, inteira: {sentence(read(previous, 0)[0])}."
+
+
 def cardio_week(rows: list[dict], today: date) -> str:
     """Quanto de atividade aeróbica nos últimos 7 dias, com a referência geral da OMS para adultos."""
     since = (today - timedelta(days=6)).isoformat()

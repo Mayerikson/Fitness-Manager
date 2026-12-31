@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.1.0-beta.25 — a semana em uma frase
+
+- A aba Evolução começa com o resumo da semana: treinos feitos contra os dias da ficha, minutos de cardio e recordes de carga. Logo abaixo, a semana anterior para comparar.
+- A semana vai de segunda a domingo. Não há sequência de dias nem cobrança.
+
 ## 5.1.0-beta.24 — lembrete de cópia dos dados
 
 - Aviso discreto na aba Treino quando há 5 ou mais treinos e a última cópia não existe ou tem mais de 30 dias. O botão abre Conta e privacidade, e o aviso some depois de baixar.

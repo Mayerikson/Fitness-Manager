@@ -66,6 +66,7 @@ from coach import (
     review,
     should_change,
     video,
+    week_summary,
     workout_summary,
 )
 
@@ -713,6 +714,10 @@ def weekly_bars(rows, field, axis):
 def progress(data, day, demo):
     workouts, checkins = data["workouts"], data["checkins"]
     plan = data["plans"][0] if data["plans"] else None
+    now, before = week_summary(workouts, data["cardio"], plan["items"] if plan else [], day)
+    st.markdown(f"**{now}**")
+    if before:
+        st.caption(before)
     if not workouts and not checkins and not data["cardio"]:
         st.info("Registre um treino ou o seu dia para ver a evolução aqui.")
         return

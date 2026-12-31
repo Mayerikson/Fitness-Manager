@@ -112,6 +112,32 @@ class CoachTests(unittest.TestCase):
         result = self.coach.workout_summary(entries, self.workouts(3, load=25), TODAY)
         self.assertEqual(result, {"exercises": 2, "sets": 2, "volume": 500, "records": ["Supino"]})
 
+    def week(self, workouts, cardio=(), plan=True):
+        items = [{"day": day, "exercise": "Supino", "sets": 3, "reps": "8-12"} for day in "ABC"] if plan else []
+        return self.coach.week_summary(workouts, list(cardio), items, TODAY)
+
+    def test_week_summary_without_data(self):
+        now, before = self.week([])
+        self.assertEqual(now, "Nesta semana: 0 de 3 treinos da ficha e 0 minutos de cardio.")
+        self.assertIsNone(before)
+
+    def test_week_summary_with_only_this_week(self):
+        now, before = self.week(self.workouts(0, 2), [{"date": TODAY.isoformat(), "minutes": 25}])  # 30/12 é quarta
+        self.assertEqual(now, "Nesta semana: 2 de 3 treinos da ficha e 25 minutos de cardio.")
+        self.assertIsNone(before)
+
+    def test_week_summary_compares_with_the_week_before(self):
+        workouts = self.workouts(0, load=30) + self.workouts(3, 5, load=25) + self.workouts(10, load=20)
+        cardio = [{"date": (TODAY - timedelta(days=3)).isoformat(), "minutes": 40}]
+        now, before = self.week(workouts, cardio)
+        self.assertEqual(now, "Nesta semana: 1 de 3 treinos da ficha, 0 minutos de cardio e 1 recorde de carga (Supino).")
+        self.assertEqual(before, "Na semana passada, inteira: 2 treinos, 40 minutos de cardio e 1 recorde de carga.")
+
+    def test_week_summary_does_not_charge_beyond_the_plan(self):
+        rows = self.workouts(0, 1, 2) + [w | {"id": "x"} for w in self.workouts(1)]
+        self.assertTrue(self.week(rows)[0].startswith("Nesta semana: 3 treinos, a ficha completa,"))
+        self.assertTrue(self.week(rows, plan=False)[0].startswith("Nesta semana: 3 treinos e"))
+
     def test_cardio_week_counts_seven_days(self):
         rows = [{"date": (TODAY - timedelta(days=n)).isoformat(), "minutes": 30} for n in (0, 6, 7)]
         self.assertIn("60 minutos", self.coach.cardio_week(rows, TODAY))

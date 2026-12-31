@@ -149,6 +149,15 @@ class CloudPanelTests(unittest.TestCase):
         self.assertTrue(app.tabs)
         self.assertFalse([b for b in app.button if b.key == "copy-reminder"])
 
+    def test_evolution_opens_with_the_week_even_without_data(self):
+        store = self.cloud.Demo(date.today())
+        full = self.open_app(store)
+        self.assertTrue([m for m in full.markdown if m.value.startswith("**Nesta semana:")])
+        store._workouts, store._checkins, store._cardio = [], [], []
+        empty = self.open_app(store)
+        self.assertFalse(empty.exception)
+        self.assertTrue([m for m in empty.markdown if m.value.startswith("**Nesta semana: 0 de 3")])
+
     def test_applying_more_sets_keeps_the_start_of_the_plan(self):
         from datetime import datetime
         from zoneinfo import ZoneInfo

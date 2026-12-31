@@ -24,7 +24,7 @@ Registro pessoal de musculação, alimentação, medidas e corrida, em portuguê
 
 Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios e materiais do curso privado. Exemplos e testes usam só dados fictícios.
 
-## Verificação da 5.1.0-beta.24 (30/12/2026)
+## Verificação da 5.1.0-beta.25 (30/12/2026)
 
 | Status | Item | Evidência |
 | --- | --- | --- |
@@ -41,6 +41,7 @@ Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios
 | PASS | Autorização, cópia, restauração, exclusão e segunda etapa | Chromium em tela de celular contra servidor local; ataques diretos às regras no PostgreSQL 16 |
 | PASS | Sugestão de mais séries, com **Aplicar** | testes de regra e de tela; Chromium 390 x 844, claro e escuro, com dados fictícios |
 | PASS | Lembrete de cópia | testes de regra e de tela com conta simulada; Chromium 390 x 844, claro e escuro |
+| PASS | Resumo da semana | zero dados, uma semana e várias: testes e Chromium 390 x 844, claro e escuro |
 | NOT_RUN | Segunda etapa no projeto real | aguarda o dono ligar com o próprio autenticador |
 | NOT_RUN | Celular físico, Safari, Windows, bot real do Telegram, transcrição real e GitHub Actions | fora do ambiente desta verificação |
 
