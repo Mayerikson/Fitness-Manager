@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.1.0-beta.29 — documentos da LGPD
+
+- `docs/LGPD.md`: inventário dos dados, plano de resposta a vazamento e lista do que um advogado precisa revisar. Não muda o app.
+
 ## 5.1.0-beta.28 — "Esqueci minha senha"
 
 - Link na tela de login que envia um e-mail para criar outra senha. Fica **desligado** até existir `reset_url` em `[supabase]`, nos Secrets. Passo a passo em `docs/NUVEM.md`.

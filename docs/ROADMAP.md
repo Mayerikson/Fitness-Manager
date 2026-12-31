@@ -1,6 +1,6 @@
 # Roadmap
 
-Atualizado na 5.1.0-beta.28, em 30/12/2026. O histórico do que já saiu está em `CHANGELOG.md`.
+Atualizado na 5.1.0-beta.29, em 30/12/2026. O histórico do que já saiu está em `CHANGELOG.md`.
 
 Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o treino, depois o resto. Não construir para muitos usuários antes de o app ser útil para um.
 
@@ -17,6 +17,7 @@ Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o t
 - Adicionar, corrigir e apagar vídeos próprios na aba Vídeos.
 - Limite de 20 usos da IA por dia para cada pessoa.
 - "Esqueci minha senha", pronto e desligado até a configuração em `docs/NUVEM.md`.
+- Inventário dos dados e plano de resposta a vazamento em `docs/LGPD.md`.
 
 ## Agora: uso real (3 a 4 semanas)
 
@@ -32,7 +33,7 @@ Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o t
 - [ ] Contato oficial do responsável pelos dados em `[privacidade]`, nos Secrets.
 - [ ] Revisão da política e da transferência internacional de dados por um advogado.
 - [ ] Revisão das regras de treino por um profissional de educação física.
-- [ ] Plano de resposta a incidente: quem avisa, em quanto tempo e como.
+- [ ] Definir um substituto e simular uma vez o plano de resposta a vazamento, em `docs/LGPD.md`.
 - [ ] Cadastro aberto, com confirmação de e-mail.
 - [ ] Autorização por escrito para listas de vídeos de terceiros, ou vídeos próprios.
 
