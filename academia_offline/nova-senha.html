@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12231e">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Nova senha · Fitness Manager</title>
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./config.js" defer></script>
+  <script src="./nova-senha.js" defer></script>
+</head>
+<body>
+  <header>
+    <p class="brand">Fitness Manager</p>
+    <h1>Nova senha</h1>
+  </header>
+  <main>
+    <p id="notice" role="status">Conferindo o link…</p>
+    <section id="change" hidden>
+      <p id="account" class="help"></p>
+      <form id="form">
+        <input id="email" type="email" autocomplete="username" hidden>
+        <label for="password">Senha nova, com 12 letras ou mais</label>
+        <input id="password" type="password" autocomplete="new-password" required>
+        <label for="again">Repita a senha nova</label>
+        <input id="again" type="password" autocomplete="new-password" required>
+        <div id="code-box" hidden>
+          <label for="code">Código de 6 números do autenticador</label>
+          <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7">
+          <p class="help">Sua conta tem a segunda etapa ligada. Abra o aplicativo autenticador e digite o código.</p>
+        </div>
+        <button id="save" type="submit">Trocar senha</button>
+      </form>
+    </section>
+    <a id="open" class="button" href="https://mayerikson-fitness.streamlit.app/" rel="noreferrer" hidden>Abrir o Fitness Manager</a>
+  </main>
+</body>
+</html>

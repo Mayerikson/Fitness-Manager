@@ -101,11 +101,13 @@ class CloudPanelTests(unittest.TestCase):
         next(b for b in app.button if b.label == "Apagar").click().run()
         self.assertFalse([t for t in app.text if "Bicicleta · 30" in t.value])
 
-    def open_app(self, store):
+    def open_app(self, store, secrets=None):
         """Abre a tela com uma conta fictícia, sem passar pelo login."""
         from streamlit.testing.v1 import AppTest
         app = AppTest.from_file(str(ROOT / "streamlit_nuvem" / "app.py"), default_timeout=30).run()
         app.session_state["store"] = store
+        for name, value in (secrets or {}).items():
+            app.secrets[name] = value
         return app.run()
 
     def test_copy_reminder_needs_five_workouts_and_an_old_copy(self):
@@ -119,20 +121,50 @@ class CloudPanelTests(unittest.TestCase):
         self.assertTrue(conta.needs_copy(five, copied("2026-11-29"), today))
         self.assertFalse(conta.needs_copy(five, copied("2026-11-30"), today))
 
-    def test_copy_reminder_opens_the_account_and_leaves_after_the_copy(self):
-        from datetime import datetime, timezone
-        from unittest.mock import patch
-        cloud, events = self.cloud, [{"kind": "data_consent", "version": "1", "created_at": "2026-01-01T10:00:00+00:00"}]
-        demo = cloud.Demo(date.today())
+    def account(self, events):
+        """Classe com uma conta real, sem rede e com dados fictícios."""
+        demo = self.cloud.Demo(date.today())
 
-        class Account(cloud.Cloud):  # conta real, sem rede
+        class Account(self.cloud.Cloud):
             def __init__(self):
                 self.email, self.factor, self._refresh = "a@b.c", None, "x"
 
             def _rows(self, name, *_):
                 rows = events if name == "privacy_events" else getattr(demo, "profile" if name == "profiles" else name)()
                 return [rows] if isinstance(rows, dict) else rows
+        return Account
 
+    def test_ai_is_counted_before_the_call_and_stops_at_the_limit(self):
+        from unittest.mock import patch
+
+        import ia
+        Account = self.account([{"kind": kind, "version": "1", "created_at": "2026-01-01"} for kind in ("ai_consent", "data_consent")])
+        answer = {"feeling": 2, "sleep_hours": None, "pain": False, "pain_areas": [], "alert": False, "activities": []}
+
+        def tell(left):
+            with patch.object(self.cloud, "Cloud", Account), patch.object(ia, "understand", return_value=dict(answer)) as call, \
+                    patch.object(Account, "use_ai", create=True, side_effect=[left]) as count:
+                app = self.open_app(Account(), secrets={"gemini": {"key": "x"}})
+                next(t for t in app.text_area if t.label == "Ou escreva").input("Dormi mal")
+                next(b for b in app.button if b.label == "Entender").click().run()
+                self.assertFalse(app.exception)
+                self.assertEqual(count.call_count, 1)
+            return app, call.call_count
+
+        app, calls = tell(-1)
+        self.assertEqual(calls, 0)  # nada vai para o Google
+        self.assertRegex(app.error[0].value, "20.*botões continuam funcionando")
+        app, calls = tell(3)
+        self.assertEqual((calls, len(app.error)), (1, 0))
+        app, calls = tell(self.cloud.CloudError("código 404"))  # banco ainda sem a função: só a IA para
+        self.assertEqual((calls, len(app.error)), (0, 1))
+        self.assertTrue(app.metric)
+
+    def test_copy_reminder_opens_the_account_and_leaves_after_the_copy(self):
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        events = [{"kind": "data_consent", "version": "1", "created_at": "2026-01-01T10:00:00+00:00"}]
+        cloud, Account = self.cloud, self.account(events)
         with patch.object(cloud, "Cloud", Account):
             app = self.open_app(Account())
             self.assertFalse(app.exception)
@@ -196,6 +228,46 @@ class CloudPanelTests(unittest.TestCase):
         self.assertEqual(calls, [("POST", {"on_conflict": "user_id,name"}), ("DELETE", {"name": "eq.Leg"})])
         store.save_video({"name": "Leg press"}, "Leg press")
         self.assertEqual(len(calls), 3)
+
+    def test_password_link_answers_the_same_with_or_without_an_account(self):
+        from unittest.mock import Mock, patch
+
+        import requests
+        answers = []
+        for status in (200, 400, 429, 500):  # recusas do serviço de e-mail só acontecem quando a conta existe
+            with patch.object(self.cloud.requests, "post", return_value=Mock(status_code=status, ok=status == 200)) as post, \
+                    patch.object(self.cloud.time, "sleep") as sleep:
+                answers.append(self.cloud.ask_password_link("https://x.test/", "sb_publishable_x", " a@b.c ", "https://y.test/nova-senha.html"))
+            self.assertEqual(post.call_args.args, ("https://x.test/auth/v1/recover",))
+            self.assertEqual(post.call_args.kwargs["params"], {"redirect_to": "https://y.test/nova-senha.html"})
+            self.assertEqual(post.call_args.kwargs["json"], {"email": "a@b.c"})
+            self.assertTrue(sleep.called)  # o tempo de resposta também não deve denunciar a conta
+        self.assertEqual(answers, [None] * 4)
+        with patch.object(self.cloud.requests, "post", side_effect=requests.ConnectionError), self.assertRaises(self.cloud.CloudError):
+            self.cloud.ask_password_link("https://x.test", "sb_publishable_x", "a@b.c", "https://y.test/")
+
+    def test_forgot_password_is_off_until_configured(self):
+        from unittest.mock import patch
+
+        from streamlit.testing.v1 import AppTest
+
+        def login(**extra):
+            app = AppTest.from_file(str(ROOT / "streamlit_nuvem" / "app.py"), default_timeout=30)
+            app.secrets["supabase"] = {"url": "https://x.test", "key": "sb_publishable_x"} | extra
+            app.session_state["signed_out"] = True  # não tenta o login lembrado
+            app.run()
+            self.assertTrue([b for b in app.button if b.label == "Entrar"])
+            return app
+
+        self.assertFalse([b for b in login().button if b.label == "Enviar link"])
+        self.assertFalse([b for b in login(reset_url="http://sem-cadeado.test").button if b.label == "Enviar link"])
+        app = login(reset_url="https://y.test/nova-senha.html")
+        with patch.object(self.cloud, "ask_password_link") as ask:
+            next(t for t in app.text_input if t.label == "E-mail da conta").input("a@b.c")
+            next(b for b in app.button if b.label == "Enviar link").click().run()
+        self.assertFalse(app.exception)
+        ask.assert_called_once_with("https://x.test", "sb_publishable_x", "a@b.c", "https://y.test/nova-senha.html")
+        self.assertIn("Se houver uma conta", app.success[0].value)
 
     def test_applying_more_sets_keeps_the_start_of_the_plan(self):
         from datetime import datetime

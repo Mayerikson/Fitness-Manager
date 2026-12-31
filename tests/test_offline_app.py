@@ -25,11 +25,12 @@ class OfflineAppTests(unittest.TestCase):
         self.assertEqual(phone, links(APP.parent / "ui_streamlit" / "app.py"))
 
     def test_service_worker_caches_every_file_of_the_page(self):
-        page = (APP / "index.html").read_text(encoding="utf-8")
+        page = "".join((APP / name).read_text(encoding="utf-8") for name in ("index.html", "nova-senha.html"))
         worker = (APP / "sw.js").read_text(encoding="utf-8")
         for path in re.findall(r'(?:src|href)="(\./[^"]+)"', page):
             self.assertTrue((APP / path).is_file(), path)
             self.assertIn(f'"{path}"', worker)
+        self.assertIn('"./nova-senha.html"', worker)
 
 
 if __name__ == "__main__":

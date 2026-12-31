@@ -24,7 +24,7 @@ Registro pessoal de musculação, alimentação, medidas e corrida, em portuguê
 
 Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios e materiais do curso privado. Exemplos e testes usam só dados fictícios.
 
-## Verificação da 5.1.0-beta.26 (30/12/2026)
+## Verificação da 5.1.0-beta.29 (30/12/2026)
 
 | Status | Item | Evidência |
 | --- | --- | --- |
@@ -43,6 +43,10 @@ Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios
 | PASS | Lembrete de cópia | testes de regra e de tela com conta simulada; Chromium 390 x 844, claro e escuro |
 | PASS | Resumo da semana | zero dados, uma semana e várias: testes e Chromium 390 x 844, claro e escuro |
 | PASS | Vídeos da própria pessoa | links aceitos e recusados, tela com dados fictícios, Chromium 390 x 844, claro e escuro |
+| PASS | Limite da IA | `tests/test_schema_sql.py` em PostgreSQL 16: a pessoa não zera, não altera e não vê o contador de outra; tela com conta e IA simuladas |
+| PASS | Esqueci minha senha | Chromium contra servidor local que imita o login: link vencido, senha recusada, código errado e troca com e sem segunda etapa |
+| NOT_RUN | E-mail real de "Esqueci minha senha" | aguarda o dono configurar o Supabase e o `reset_url` |
+| NOT_RUN | Função `use_ai()` no projeto real | aguarda o dono executar `supabase/schema.sql` |
 | NOT_RUN | Segunda etapa no projeto real | aguarda o dono ligar com o próprio autenticador |
 | NOT_RUN | Celular físico, Safari, Windows, bot real do Telegram, transcrição real e GitHub Actions | fora do ambiente desta verificação |
 

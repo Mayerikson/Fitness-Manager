@@ -1,5 +1,24 @@
 # Changelog
 
+## 5.1.0-beta.29 — documentos da LGPD
+
+- `docs/LGPD.md`: inventário dos dados, plano de resposta a vazamento e lista do que um advogado precisa revisar. Não muda o app.
+
+## 5.1.0-beta.28 — "Esqueci minha senha"
+
+- Link na tela de login que envia um e-mail para criar outra senha. Fica **desligado** até existir `reset_url` em `[supabase]`, nos Secrets. Passo a passo em `docs/NUVEM.md`.
+- A resposta é a mesma, exista ou não a conta.
+- Página nova `nova-senha.html` no app reserva. Com a segunda etapa ligada, pede o código do autenticador. Ao terminar, desconecta todos os aparelhos.
+
+## 5.1.0-beta.27 — limite diário da IA por pessoa
+
+**Execute `supabase/schema.sql` antes de atualizar.**
+
+- Cada pessoa pode usar a IA 20 vezes por dia. O app avisa quando faltam poucos usos e quando acabam; os botões continuam funcionando.
+- A contagem fica no banco (`ai_usage`), e só a função `use_ai()` escreve nela. A pessoa não consegue zerar nem alterar o próprio contador, que também não entra na cópia nem na restauração.
+- Se o banco não confirmar a contagem, nada é enviado ao Google.
+- Testes novos executam `supabase/schema.sql` em um PostgreSQL temporário e tentam burlar as regras com duas contas.
+
 ## 5.1.0-beta.26 — seus próprios vídeos
 
 - Aba Vídeos: adicionar, corrigir e apagar um vídeo por nome, grupo e link do YouTube. Aceita os links comuns (navegador, celular, Shorts e compartilhar) e recusa o resto com explicação.

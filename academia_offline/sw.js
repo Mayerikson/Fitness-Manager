@@ -1,7 +1,7 @@
 const cachePrefix = `fitness-manager-academia:${self.registration.scope}:`;
-const cacheName = `${cachePrefix}v8`;
+const cacheName = `${cachePrefix}v9`;
 const shell = ["./index.html", "./core.js", "./config.js", "./sync.js", "./evolution.js", "./app.js", "./style.css", "./manifest.webmanifest",
-    "./icon-192.png", "./icon-512.png"];
+    "./nova-senha.html", "./nova-senha.js", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
     // A página já carregou todos os arquivos; a versão nova vale na próxima abertura.

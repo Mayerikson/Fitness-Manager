@@ -172,10 +172,24 @@ create or replace function private.session_ok() returns boolean
 revoke all on function private.session_ok() from public;
 grant execute on function private.session_ok() to authenticated;
 
+-- Usos da IA por dia. A pessoa só lê: quem conta é a função use_ai(), abaixo.
+create table if not exists public.ai_usage (
+    user_id uuid not null references auth.users(id) on delete cascade,
+    day date not null,
+    uses smallint not null check (uses between 1 and 20),
+    primary key (user_id, day)
+);
+alter table public.ai_usage enable row level security;
+revoke all on public.ai_usage from anon, authenticated;
+grant select on public.ai_usage to authenticated;
+drop policy if exists "dono le o proprio uso da ia" on public.ai_usage;
+create policy "dono le o proprio uso da ia" on public.ai_usage
+    for select to authenticated using ((select auth.uid()) = user_id);
+
 do $$
 declare name text;
 begin
-    foreach name in array array['workouts','checkins','plans','profiles','videos','cardio','privacy_events'] loop
+    foreach name in array array['workouts','checkins','plans','profiles','videos','cardio','privacy_events','ai_usage'] loop
         execute format('drop policy if exists "exige a segunda etapa quando ligada" on public.%I', name);
         execute format('create policy "exige a segunda etapa quando ligada" on public.%I as restrictive for all to authenticated '
                        'using ((select private.session_ok())) with check ((select private.session_ok()))', name);
@@ -194,3 +208,23 @@ create or replace function public.delete_my_account() returns void
     end $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+
+-- Conta um uso da IA e devolve quantos restam hoje, ou -1 quando o limite de 20 acabou. O dia é o de São Paulo.
+create or replace function public.use_ai() returns integer
+    language plpgsql security definer set search_path = ''
+    as $$
+    declare
+        today date := (now() at time zone 'America/Sao_Paulo')::date;
+        total integer;
+    begin
+        if auth.uid() is null or not private.session_ok() then
+            raise exception 'login completo necessario' using errcode = '42501';
+        end if;
+        delete from public.ai_usage where user_id = auth.uid() and day < today - 30;
+        insert into public.ai_usage as used (user_id, day, uses) values (auth.uid(), today, 1)
+            on conflict (user_id, day) do update set uses = used.uses + 1 where used.uses < 20
+            returning used.uses into total;
+        return coalesce(20 - total, -1);
+    end $$;
+revoke all on function public.use_ai() from public, anon;
+grant execute on function public.use_ai() to authenticated;
