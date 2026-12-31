@@ -47,6 +47,7 @@ Execution telemetry stores correlation IDs, stage/action names, status codes, re
 
 - With the second step on, `private.session_ok()` is a restrictive policy on every table: a password-only session reads and writes nothing. If the authenticator is lost, the project owner removes the factor in the Supabase dashboard.
 - `privacy_events` is append-only for users; dates come from the database. `delete_my_account()` removes the auth user, and every table cascades.
+- `ai_usage` is read-only for users. Only `use_ai()` writes to it, once per request and before Gemini is called; it stops at 20 a day (São Paulo date). A failed call still counts, and a call may be retried once without structured output, so the worst case is 40 requests a day per person. The counter is left out of the copy, the restore and the per-record deletion.
 - The exported copy is plain JSON with health data. Whoever has the file can read it.
 
 ## Optional AI interpretation

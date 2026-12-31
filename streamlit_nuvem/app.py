@@ -206,6 +206,22 @@ def ia_settings():
         return None
 
 
+def ask_ai(read, source, config):
+    """Conta o uso no banco antes de falar com a IA. Sem contagem, nada é enviado."""
+    if source.strip():
+        try:
+            left = st.session_state.store.use_ai()
+        except SignedOut:
+            raise
+        except CloudError as exc:
+            raise ia.IAError("Não consegui conferir o limite da IA, então nada foi enviado. Os botões continuam funcionando.") from exc
+        if left < 0:
+            raise ia.IAError("Você já usou a IA 20 vezes hoje. Ela volta amanhã. Os botões continuam funcionando.")
+        if left <= 3:
+            st.session_state.toast = f"Usos da IA que restam hoje: {left}. Os botões não têm limite."
+    return read(source, *config)
+
+
 def spoken(label, name):
     """Gravar, ouvir e só então enviar. Devolve o áudio quando a pessoa toca em Enviar."""
     audio = st.audio_input(label, sample_rate=16000, key=f"voice-{name}-{st.session_state.get('voice', 0)}")
@@ -282,7 +298,7 @@ def interview(profile, label):
         if send or voice:
             try:
                 with st.spinner("Ouvindo…" if voice else "Lendo…"):
-                    st.session_state.interview = ia.interview(voice or text, *config)
+                    st.session_state.interview = ask_ai(ia.interview, voice or text, config)
             except ia.IAError as exc:
                 st.error(str(exc))
             else:
@@ -433,7 +449,7 @@ def tell_form():
     if send or voice:
         try:
             with st.spinner("Ouvindo…" if voice else "Lendo…"):
-                result = ia.understand(voice or text, *config)
+                result = ask_ai(ia.understand, voice or text, config)
         except ia.IAError as exc:
             st.error(str(exc))
         else:

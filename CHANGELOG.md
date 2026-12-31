@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.1.0-beta.27 — limite diário da IA por pessoa
+
+**Execute `supabase/schema.sql` antes de atualizar.**
+
+- Cada pessoa pode usar a IA 20 vezes por dia. O app avisa quando faltam poucos usos e quando acabam; os botões continuam funcionando.
+- A contagem fica no banco (`ai_usage`), e só a função `use_ai()` escreve nela. A pessoa não consegue zerar nem alterar o próprio contador, que também não entra na cópia nem na restauração.
+- Se o banco não confirmar a contagem, nada é enviado ao Google.
+- Testes novos executam `supabase/schema.sql` em um PostgreSQL temporário e tentam burlar as regras com duas contas.
+
 ## 5.1.0-beta.26 — seus próprios vídeos
 
 - Aba Vídeos: adicionar, corrigir e apagar um vídeo por nome, grupo e link do YouTube. Aceita os links comuns (navegador, celular, Shorts e compartilhar) e recusa o resto com explicação.

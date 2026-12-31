@@ -174,6 +174,10 @@ class Cloud:
     def delete_account(self) -> None:
         self._table("POST", "rpc/delete_my_account", json={})
 
+    def use_ai(self) -> int:
+        """Conta um uso da IA no banco. Devolve quantos restam hoje, ou -1 se o limite acabou."""
+        return int(self._table("POST", "rpc/use_ai", json={}).json())
+
     def _renew(self) -> None:
         self._authenticate("refresh_token", {"refresh_token": self._refresh}, "Sua sessão expirou. Entre de novo.")
 
