@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.1.0-beta.33 — visual novo para celular
+
+- Abas com ícone, em cinco partes iguais, sempre à vista ao rolar. Menos espaço perdido no alto da tela.
+- Painel do treino do dia com o botão **Vamos treinar** logo abaixo.
+- Durante o treino: nome do exercício grande, série atual, repetições e peso lado a lado, "Quantas ainda dava para fazer?" em um toque e botão de salvar maior.
+- A barra de progresso virou uma barra de musculação, que ganha uma anilha a cada exercício concluído.
+- Letras Barlow e Barlow Condensed (licença OFL), servidas pelo próprio app.
+- **Música para treinar:** abre a busca por ritmo no Spotify ou no YouTube Music. Não se conecta à conta da pessoa.
+- Não muda o banco.
+
 ## 5.1.0-beta.32 — modo normal e modo inteligente, ajuda e incentivo
 
 - **Modo inteligente** no Menu: compara os dois modos e ensina, passo a passo, a pegar uma chave do Gemini, com teste antes de ligar. O modo normal continua completo e sem configuração.

@@ -374,6 +374,19 @@ class CloudPanelTests(unittest.TestCase):
         self.press(app, "Voltar ao do Leandro Twin")
         self.assertEqual(store.videos(), [])
 
+    def test_names_typed_by_the_person_never_become_html(self):
+        import visual
+        bad = [{"day": "A", "exercise": "<img src=x onerror=alert(1)>", "sets": 3, "reps": "<b>8"}]
+        page = visual.day_panel("<script>", "peito", bad) + visual.current_move(bad[0]["exercise"], 1, 3, "<i>8")
+        for tag in ("<img", "<script", "<b>8", "<i>8"):
+            self.assertNotIn(tag, page)
+
+    def test_bar_gets_one_plate_for_each_finished_exercise(self):
+        import visual
+        bar = visual.loaded_bar([3, 1, 0], [3, 2, 2], 1)
+        self.assertEqual((bar.count('"on"'), bar.count("--part:50%"), bar.count("<i></i>")), (1, 1, 1))
+        self.assertIn("1 de 3 exercícios", bar)
+
     def test_workout_starts_with_a_button_and_a_timer(self):
         app = self.open_app(self.cloud.Demo(app_today()))
         self.assertFalse([b for b in app.button if b.label == "Salvar série"])
