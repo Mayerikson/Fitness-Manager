@@ -177,6 +177,21 @@ def ia_settings():
         return None
 
 
+def spoken(label, name):
+    """Botão de gravar. Devolve cada gravação uma vez só, assim que a pessoa para de falar."""
+    audio = st.audio_input(label, sample_rate=16000, key=f"voice-{name}-{st.session_state.get('voice', 0)}")
+    if audio is None or st.session_state.get("voice_done") == audio.file_id:
+        return None
+    st.session_state.voice_done = audio.file_id
+    return audio.getvalue()
+
+
+def heard_ok():
+    """Limpa a gravação usada, para a próxima começar vazia."""
+    st.session_state.voice = st.session_state.get("voice", 0) + 1
+    st.rerun()
+
+
 def profile_form(saved, label):
     """Perguntas da entrevista. Devolve o perfil quando a pessoa envia."""
     with st.form("profile"):
@@ -214,32 +229,35 @@ def interview(profile, label):
     config = None if isinstance(st.session_state.store, Demo) else ia_settings()
     heard = st.session_state.get("interview")
     if config and heard is None:
+        voice = spoken("Toque no microfone e me conte sobre você e a academia", "story")
+        st.caption("Conte há quanto tempo parou, o que você quer (força, massa, perder peso), quantos dias e quanto tempo tem, "
+                   "onde dói e do que gosta. Toque de novo para parar; eu preencho o resto.")
         with st.form("story"):
-            text = st.text_area("Me conte sobre você e a academia", max_chars=ia.MAX_STORY, height=150,
+            text = st.text_area("Ou escreva", max_chars=ia.MAX_STORY, height=110,
                                 placeholder="Exemplo: fiquei 3 meses parado e quero perder peso. Posso ir 4 vezes por semana, "
                                             "1 hora por dia. Meu joelho incomoda às vezes. Gosto de bicicleta.")
-            st.caption("Conte há quanto tempo parou, o que você quer (força, massa, perder peso), quantos dias e quanto tempo tem, "
-                       "onde dói e do que gosta. No celular, use o microfone do teclado e fale.")
             send = st.form_submit_button("Continuar", type="primary", width="stretch")
             skip = st.form_submit_button("Prefiro responder às perguntas", width="stretch")
-            st.caption("O texto é enviado ao Google Gemini para ser entendido. Não escreva nome nem dados pessoais.")
+        st.caption("A gravação ou o texto vai para o Google Gemini, para ser entendido. O app não guarda o áudio. Evite nome e dados pessoais.")
         if skip:
             st.session_state.interview = {}
             st.rerun()
-        if send:
+        if send or voice:
             try:
-                with st.spinner("Lendo…"):
-                    st.session_state.interview = ia.interview(text, *config)
+                with st.spinner("Ouvindo…" if voice else "Lendo…"):
+                    st.session_state.interview = ia.interview(voice or text, *config)
             except ia.IAError as exc:
                 st.error(str(exc))
             else:
-                st.rerun()
+                heard_ok()
         return None
     heard = heard or {}
     if heard:
         if heard["alert"]:
             st.error("**Antes de treinar, procure um médico.** Você citou dor no peito, falta de ar, desmaio ou tontura forte. "
                      "Se estiver acontecendo agora, ligue 192 (SAMU).")
+        if heard.get("transcript"):
+            st.caption(f"Ouvi: “{heard['transcript']}”")
         missing = [question for key, question in ASKED.items() if heard[key] is None]
         st.success("Entendi e já preenchi. Confira e corrija o que estiver errado."
                    + (f" **Você não me disse:** {'; '.join(missing)}." if missing else ""))
@@ -315,6 +333,8 @@ def tell(checkin, day):
     if understood:
         with st.container(border=True):
             st.markdown("**Foi isso que entendi?**")
+            if understood.get("spoken"):
+                st.caption(f"Ouvi: “{understood['note']}”")
             if understood["feeling"] is not None:
                 st.markdown(f"- Como está: {FEELINGS[understood['feeling']]}")
             if understood["sleep_hours"] is not None:
@@ -331,9 +351,10 @@ def tell(checkin, day):
             if nothing and not understood["activities"]:
                 st.markdown("- Nada sobre cansaço, sono, dor ou atividade")
             with st.container(horizontal=True):
-                yes, no = st.button("Sim, salvar", type="primary", disabled=nothing and not understood["activities"]), st.button("Não, escrever de novo")
+                yes, no = st.button("Sim, salvar", type="primary", disabled=nothing and not understood["activities"]), st.button("Não, contar de novo")
         if yes:
             st.session_state.pop("understood")
+            understood.pop("spoken", None)
             saved = {key: value for key, value in (checkin or {}).items() if key in EMPTY_DAY}
             sleep = understood["sleep_hours"] if understood["sleep_hours"] is not None else saved.get("sleep_hours")
             for activity in understood.pop("activities"):
@@ -348,19 +369,24 @@ def tell(checkin, day):
             st.rerun()
         return
     box = st.expander("Mudou alguma coisa? Conte com suas palavras") if checkin else st.container()
+    with box:
+        voice = spoken("Toque no microfone e conte como você está", "tell")
     with box, st.form("tell", clear_on_submit=False):
-        text = st.text_area("Conte como você está", max_chars=ia.MAX_TEXT, height=80,
+        text = st.text_area("Ou escreva", max_chars=ia.MAX_TEXT, height=80,
                             placeholder="Exemplo: dormi 4 horas, meu ombro incomoda e já fiz 30 minutos de bicicleta")
-        st.caption("O texto é enviado ao Google Gemini para ser entendido. Não escreva nome nem dados pessoais.")
-        if st.form_submit_button("Entender", width="stretch"):
+        send = st.form_submit_button("Entender", width="stretch")
+        st.caption("A gravação ou o texto vai para o Google Gemini, para ser entendido. O app não guarda o áudio. Evite nome e dados pessoais.")
+    with box:
+        if send or voice:
             try:
-                with st.spinner("Lendo…"):
-                    result = ia.understand(text, *config)
+                with st.spinner("Ouvindo…" if voice else "Lendo…"):
+                    result = ia.understand(voice or text, *config)
             except ia.IAError as exc:
                 st.error(str(exc))
             else:
-                st.session_state.understood = result | {"note": text.strip()[:ia.MAX_TEXT]}
-                st.rerun()
+                note = result.pop("transcript", None) or text.strip()[:ia.MAX_TEXT]
+                st.session_state.understood = result | {"note": note, "spoken": bool(voice)}
+                heard_ok()
 
 
 # ---------- treino ----------

@@ -58,6 +58,19 @@ class IATests(unittest.TestCase):
         self.assertEqual(result, {"experience": "returning", "months_off": 3, "goal": "fat_loss", "days_per_week": None, "minutes": None,
                                   "pain_areas": ["Joelho"], "limitation": False, "cardio": ["Bicicleta"], "alert": False})
 
+    def test_voice_sends_audio_and_returns_what_was_heard(self):
+        with patch.object(self.ia.requests, "post", return_value=self.reply(
+                {"transcript": " sinto dor no peito ", "months_off": 3, "goal": "fat_loss"})) as post:
+            result = self.ia.interview(b"RIFFteste", "chave-de-teste")
+        self.assertEqual((result["transcript"], result["experience"]), ("sinto dor no peito", "returning"))
+        self.assertTrue(result["alert"])  # o alerta local também vale para a fala
+        part = post.call_args.kwargs["json"]["contents"][0]["parts"][1]["inlineData"]
+        self.assertEqual(part, {"mimeType": "audio/wav", "data": "UklGRnRlc3Rl"})
+        with self.assertRaisesRegex(self.ia.IAError, "Não ouvi"):
+            self.understand(b"RIFF", self.reply({"transcript": "", "feeling": 4}))
+        with self.assertRaisesRegex(self.ia.IAError, "longa"):
+            self.ia.understand(b"x" * (self.ia.MAX_AUDIO + 1), "chave-de-teste")
+
     def test_interview_drops_invalid_values(self):
         result = self.interview("tenho dor no peito", {"experience": ["x"], "goal": "voar", "days_per_week": 9, "minutes": -5, "months_off": "3"})
         self.assertEqual((result["experience"], result["goal"], result["days_per_week"], result["minutes"], result["months_off"]),
