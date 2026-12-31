@@ -54,8 +54,10 @@ class IATests(unittest.TestCase):
     def test_interview_fills_the_profile_and_shows_what_is_missing(self):
         result = self.interview("fiquei 3 meses parado, quero perder peso", {
             "experience": None, "months_off": 3, "goal": "fat_loss", "days_per_week": None, "minutes": None,
-            "pain_areas": ["Joelho"], "limitation": False, "cardio": ["Bicicleta", "Voar"]})
-        self.assertEqual(result, {"experience": "returning", "months_off": 3, "goal": "fat_loss", "days_per_week": None, "minutes": None,
+            "pain_areas": ["Joelho"], "limitation": False, "cardio": ["Bicicleta", "Voar"], "age": 40, "weight_kg": 82.4, "height_cm": 9,
+            "diet": "ótima"})
+        self.assertEqual(result, {"age": 40, "weight_kg": 82.4, "height_cm": None, "waist_cm": None, "neck_cm": None, "diet": None,
+                                  "experience": "returning", "months_off": 3, "goal": "fat_loss", "days_per_week": None, "minutes": None,
                                   "pain_areas": ["Joelho"], "limitation": False, "cardio": ["Bicicleta"], "alert": False})
 
     def test_voice_sends_audio_and_returns_what_was_heard(self):

@@ -130,7 +130,7 @@ class CloudPanelTests(unittest.TestCase):
                 self.email, self.factor, self._refresh = "a@b.c", None, "x"
 
             def _rows(self, name, *_):
-                rows = events if name == "privacy_events" else getattr(demo, "profile" if name == "profiles" else name)()
+                rows = events if name == "privacy_events" else getattr(demo, {"profiles": "profile", "video_catalog": "catalog"}.get(name, name))()
                 return [rows] if isinstance(rows, dict) else rows
         return Account
 
@@ -138,7 +138,7 @@ class CloudPanelTests(unittest.TestCase):
         from unittest.mock import patch
 
         import ia
-        Account = self.account([{"kind": kind, "version": "1", "created_at": "2026-01-01"} for kind in ("ai_consent", "data_consent")])
+        Account = self.account([{"kind": kind, "version": "2", "created_at": "2026-01-01"} for kind in ("ai_consent", "data_consent")])
         answer = {"feeling": 2, "sleep_hours": None, "pain": False, "pain_areas": [], "alert": False, "activities": []}
 
         def tell(left):
@@ -163,14 +163,14 @@ class CloudPanelTests(unittest.TestCase):
     def test_copy_reminder_opens_the_account_and_leaves_after_the_copy(self):
         from datetime import datetime, timezone
         from unittest.mock import patch
-        events = [{"kind": "data_consent", "version": "1", "created_at": "2026-01-01T10:00:00+00:00"}]
+        events = [{"kind": "data_consent", "version": "2", "created_at": "2026-01-01T10:00:00+00:00"}]
         cloud, Account = self.cloud, self.account(events)
         with patch.object(cloud, "Cloud", Account):
             app = self.open_app(Account())
             self.assertFalse(app.exception)
             next(b for b in app.button if b.key == "copy-reminder").click().run()
             self.assertIn("Conta e privacidade", [s.value for s in app.subheader])
-            events.insert(0, {"kind": "export", "version": "1", "created_at": datetime.now(timezone.utc).isoformat()})
+            events.insert(0, {"kind": "export", "version": "2", "created_at": datetime.now(timezone.utc).isoformat()})
             del app.session_state["data"]
             next(b for b in app.button if b.label == "← Voltar ao treino").click().run()
         self.assertFalse(app.exception)
@@ -268,6 +268,44 @@ class CloudPanelTests(unittest.TestCase):
         self.assertFalse(app.exception)
         ask.assert_called_once_with("https://x.test", "sb_publishable_x", "a@b.c", "https://y.test/nova-senha.html")
         self.assertIn("Se houver uma conta", app.success[0].value)
+
+    def test_first_interview_saves_measures_and_asks_for_the_doctor(self):
+        store = self.cloud.Demo(date.today())
+        store._profile, store._plans, store._checkins, store._workouts = None, [], [], []
+        app = self.open_app(store)
+
+        def field(items, label):
+            return next(i for i in items if i.label.startswith(label))
+
+        field(app.number_input, "Idade").set_value(40)
+        field(app.number_input, "Peso").set_value(82.5)
+        field(app.number_input, "Altura").set_value(175.0)
+        field(app.number_input, "Cintura").set_value(92.0)
+        field(app.checkbox, "Tenho problema no coração").check()
+        field(app.button, "Montar meu treino").click().run()
+        self.assertFalse(app.exception)
+        saved = store.checkins()[0]
+        self.assertEqual((saved["weight_kg"], saved["waist_cm"], saved["neck_cm"]), (82.5, 92.0, None))
+        self.assertEqual(store.profile()["birth_year"], date.today().year - 40)
+        self.assertNotIn("weight_kg", store.profile())
+        self.assertIn("médico", app.error[0].value)
+        self.assertTrue(field(app.button, "Começar com esta ficha").disabled)
+        field(app.checkbox, "Um médico me avaliou").check().run()
+        field(app.button, "Começar com esta ficha").click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(len(store.plans()), 1)
+        self.assertEqual([e["kind"] for e in store.privacy()], ["medical_ok"])
+
+    def test_ready_videos_appear_in_the_workout_without_searching(self):
+        store = self.cloud.Demo(date.today())
+        store._videos = []
+        store._catalog = [{"name": "Agachamento Livre", "muscle": "Coxas", "url": "https://youtu.be/abc_DEF-123"}]
+        app = self.open_app(store)
+        self.assertTrue([t for t in app.toggle if t.label == "Ver vídeo da execução"])
+        self.assertFalse(app.get("video"))
+        next(t for t in app.toggle if t.label.startswith("Vídeos automáticos")).set_value(False).run()
+        self.assertFalse(app.exception)
+        self.assertIs(store.profile()["auto_videos"], False)
 
     def test_applying_more_sets_keeps_the_start_of_the_plan(self):
         from datetime import datetime

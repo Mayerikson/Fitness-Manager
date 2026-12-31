@@ -1,12 +1,12 @@
-**Versão 1, de 30/12/2026**
+**Versão 2, de 30/12/2026**
 
 **Quem cuida dos dados.** Mayerikson, responsável pelo projeto Fitness Manager. {contact}
 
 **O que é guardado**
 - Conta: e-mail e senha. A senha fica cifrada no serviço de login; o app não a guarda.
 - Treino: ficha, séries, cargas, bicicleta, esteira e outras atividades.
-- Saúde: dor, lesão ou restrição que você informar, sono, cansaço, peso, medidas, altura, sexo e observações. São dados sensíveis pela LGPD.
-- Registro das suas autorizações e da última cópia baixada.
+- Saúde: dor, lesão ou restrição que você informar, sono, cansaço, peso, medidas, altura, idade, sexo, como está sua alimentação e observações. São dados sensíveis pela LGPD.
+- Registro das suas autorizações, do aceite dos termos, da liberação médica que você declarar e da última cópia baixada.
 - Quantas vezes você usou a IA em cada dia, para o limite diário. Os registros com mais de 30 dias são apagados quando você usa a IA de novo.
 
 **Para quê.** Montar sua ficha, ajustar o treino do dia e mostrar sua evolução. Não há anúncio nem venda de dados.

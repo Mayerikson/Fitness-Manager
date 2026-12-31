@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.1.0-beta.30 — mais explicado, vídeos prontos e avisos de saúde
+
+**Execute o SQL desta versão antes de atualizar.**
+
+- **Voz:** passo a passo antes de gravar (aperte o microfone, pare no quadrado, envie) e aviso claro quando a gravação fica pronta. **Como usar** aparece no começo e fica no Menu.
+- **Entrevista:** pede idade, peso, altura, cintura e pescoço, e pergunta da alimentação. Objetivos com nome conhecido: bulking, cutting e perder gordura ganhando músculo.
+- **Alimentação:** orientação geral pelo objetivo e explicação da taxa metabólica basal, com estimativa. Não é meta nem dieta e recomenda nutricionista. Com peso abaixo do esperado, não mostra calorias.
+- **Avisos de saúde:** quem informa doença, lesão ou gravidez vê o alerta para procurar um médico e só começa uma ficha nova depois de declarar que foi liberado. Termos novos no primeiro acesso; todos aceitam de novo, inclusive a autorização da IA.
+- **Vídeos automáticos** do Leandro Twin para todas as contas, com opção de desligar. A lista fica só no banco. Sem vídeo na lista, o botão abre a busca no canal dele.
+
 ## 5.1.0-beta.29 — documentos da LGPD
 
 - `docs/LGPD.md`: inventário dos dados, plano de resposta a vazamento e lista do que um advogado precisa revisar. Não muda o app.

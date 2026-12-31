@@ -26,7 +26,7 @@ class WrongCode(CloudError):
 
 # Colunas que entram na cópia dos dados e voltam na restauração.
 TABLES = {
-    "profile": "sex,height_cm,goal,experience,days_per_week,minutes,limitation,months_off,pain_areas,cardio",
+    "profile": "sex,height_cm,goal,experience,days_per_week,minutes,limitation,months_off,pain_areas,cardio,birth_year,diet,auto_videos",
     "workouts": "id,date,started_at,completed_at,entries,plan_day",
     "checkins": "date,feeling,sleep_hours,weight_kg,pain,pain_areas,alert,note,waist_cm,neck_cm,hip_cm",
     "plans": "id,name,items,used_at,started_at",
@@ -237,6 +237,10 @@ class Cloud:
     def cardio(self) -> list[dict]:
         return self._rows("cardio", TABLES["cardio"], "date.desc,id")
 
+    def catalog(self) -> list[dict]:
+        """Vídeos prontos, iguais para todos. Não são dados da pessoa: ficam fora da cópia."""
+        return self._rows("video_catalog", "name,muscle,url", "channel,name")
+
     def save_video(self, row: dict, old: str | None = None) -> None:
         """Grava o vídeo. Ao mudar o nome, o antigo só é apagado depois que o novo foi salvo."""
         self._save("videos", "name", row)
@@ -283,13 +287,15 @@ class Demo:
     def __init__(self, today: date):
         from coach import TEMPLATES, VIDEOS
         self._videos = [{"name": name, "muscle": "Exemplos", "url": url} for name, url in VIDEOS.items()]
+        self._catalog, self._events = [], []
         self._workouts = demo_workouts(today)
         self._checkins = [{"date": (today - timedelta(days=n)).isoformat(), "feeling": (4, 3, 5, 4, 2, 3)[n % 6],
                            "sleep_hours": (7.5, 6, 8)[n % 3], "weight_kg": round(80 + n * 0.05 + (n % 3) * 0.2, 1),
                            "pain": False, "note": None, "waist_cm": round(88 + n * 0.06, 1) if n % 14 == 1 else None,
                            "neck_cm": 39.0 if n % 14 == 1 else None, "hip_cm": None} for n in range(1, 60, 2)]
         self._profile = {"sex": "male", "height_cm": 175, "goal": "hypertrophy", "experience": "regular",
-                         "days_per_week": 3, "minutes": 60, "limitation": False, "months_off": 0, "pain_areas": [], "cardio": ["Bicicleta"]}
+                         "days_per_week": 3, "minutes": 60, "limitation": False, "months_off": 0, "pain_areas": [], "cardio": ["Bicicleta"],
+                         "birth_year": today.year - 35, "diet": "improve", "auto_videos": None}
         self._cardio = [{"id": f"demo-{n}", "date": (today - timedelta(days=n)).isoformat(), "kind": ("Bicicleta", "Esteira")[n % 2],
                          "minutes": 20 + n % 3 * 5, "effort": "moderate"} for n in range(2, 50, 5)]
         name = next(iter(TEMPLATES))
@@ -309,7 +315,13 @@ class Demo:
         return self._profile
 
     def privacy(self):
-        return []
+        return self._events
+
+    def record(self, kind, version):
+        self._events = [{"kind": kind, "version": version, "created_at": datetime.now(timezone.utc).isoformat()}, *self._events]
+
+    def catalog(self):
+        return self._catalog
 
     def videos(self):
         return sorted(self._videos, key=lambda row: (row["muscle"], row["name"]))
@@ -330,7 +342,7 @@ class Demo:
         self._cardio = [c for c in self._cardio if c["id"] != row_id]
 
     def save_profile(self, row):
-        self._profile = row
+        self._profile = (self._profile or {}) | row
 
     def save_workout(self, row):
         self._workouts = [w for w in self._workouts if w["id"] != row["id"]] + [row]

@@ -11,7 +11,7 @@ import re
 import unicodedata
 
 import requests
-from coach import CARDIO, EXPERIENCE, GOALS, PAIN_AREAS
+from coach import CARDIO, DIET, EXPERIENCE, GOALS, PAIN_AREAS
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 MODEL = "gemini-3.5-flash-lite"
@@ -42,13 +42,20 @@ STORY_SCHEMA = {
                        "description": "new nunca treinou ou é iniciante; returning já treinou e parou; regular treina hoje"},
         "months_off": {"type": ["integer", "null"], "description": "Meses parado. Converta semanas e anos. Zero se treina hoje"},
         "goal": {"type": ["string", "null"], "enum": [*GOALS, None],
-                 "description": "Objetivo principal: hypertrophy ganhar massa, strength força, fat_loss perder peso, endurance resistência, "
+                 "description": "Objetivo principal: hypertrophy ganhar massa ou bulking, strength força, fat_loss emagrecer ou cutting, recomp perder gordura e ganhar músculo juntos, endurance resistência, "
                                 "general saúde. Se citar vários, o primeiro"},
         "days_per_week": {"type": ["integer", "null"], "description": "Dias por semana em que pretende treinar"},
         "minutes": {"type": ["integer", "null"], "description": "Minutos disponíveis por treino"},
         "pain_areas": {"type": "array", "items": {"type": "string", "enum": list(PAIN_AREAS)}},
-        "limitation": {"type": "boolean", "description": "Doença do coração, lesão, cirurgia recente ou restrição médica"},
+        "limitation": {"type": "boolean", "description": "Doença do coração, pressão alta, gravidez, lesão, cirurgia recente ou restrição médica"},
         "cardio": {"type": "array", "items": {"type": "string", "enum": CARDIO}, "description": "Atividades de que gosta ou que faz"},
+        "age": {"type": ["integer", "null"], "description": "Idade em anos"},
+        "height_cm": {"type": ["number", "null"], "description": "Altura em centímetros. 1,75 m é 175"},
+        "weight_kg": {"type": ["number", "null"], "description": "Peso atual em kg, não o peso que a pessoa quer ter"},
+        "waist_cm": {"type": ["number", "null"], "description": "Medida da cintura em cm"},
+        "neck_cm": {"type": ["number", "null"], "description": "Medida do pescoço em cm"},
+        "diet": {"type": ["string", "null"], "enum": [*DIET, None],
+                 "description": "Alimentação: good boa, improve dá para melhorar, bad ruim, pro já segue nutricionista"},
     },
     "required": ["experience", "months_off", "goal", "days_per_week", "minutes", "pain_areas", "limitation", "cardio"],
 }
@@ -90,6 +97,12 @@ def _whole(value: object, low: int, high: int) -> int | None:
     return min(max(int(value), low), high) if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0 else None
 
 
+def _measure(value: object, low: int, high: int) -> float | None:
+    """Medida fora da faixa possível é descartada, não corrigida."""
+    number = isinstance(value, (int, float)) and not isinstance(value, bool) and low <= value <= high
+    return round(float(value), 1) if number else None
+
+
 def _known(values: object, options) -> list[str]:
     return [option for option in options if option in values] if isinstance(values, list) else []
 
@@ -120,6 +133,10 @@ def _clean_story(data: object, text: str) -> dict:
             "goal": goal if goal in list(GOALS) else None,
             "days_per_week": _whole(data.get("days_per_week") or None, 2, 6), "minutes": _whole(data.get("minutes") or None, 20, 180),
             "pain_areas": _known(data.get("pain_areas"), PAIN_AREAS), "cardio": _known(data.get("cardio"), CARDIO),
+            "age": data["age"] if type(data.get("age")) is int and 18 <= data["age"] <= 100 else None,
+            "height_cm": _measure(data.get("height_cm"), 100, 250), "weight_kg": _measure(data.get("weight_kg"), 20, 400),
+            "waist_cm": _measure(data.get("waist_cm"), 40, 250), "neck_cm": _measure(data.get("neck_cm"), 20, 80),
+            "diet": data.get("diet") if data.get("diet") in list(DIET) else None,
             "limitation": data.get("limitation") is True or mentions_alert(text), "alert": mentions_alert(text)}
 
 

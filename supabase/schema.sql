@@ -115,7 +115,7 @@ create policy "dono acessa os proprios videos" on public.videos
 -- Entrevista do primeiro acesso e atividades além da musculação (bicicleta, esteira...).
 alter table public.profiles drop constraint if exists profiles_goal_check;
 alter table public.profiles add constraint profiles_goal_check
-    check (goal in ('general','hypertrophy','strength','endurance','fat_loss'));
+    check (goal in ('general','hypertrophy','strength','endurance','fat_loss','recomp'));
 alter table public.profiles add column if not exists months_off smallint not null default 0 check (months_off between 0 and 600);
 alter table public.profiles add column if not exists pain_areas text[] check (cardinality(pain_areas) <= 10);
 alter table public.profiles add column if not exists cardio text[] check (cardinality(cardio) <= 10);
@@ -186,10 +186,35 @@ drop policy if exists "dono le o proprio uso da ia" on public.ai_usage;
 create policy "dono le o proprio uso da ia" on public.ai_usage
     for select to authenticated using ((select auth.uid()) = user_id);
 
+-- Idade, alimentação, vídeos automáticos e aceite dos avisos de saúde.
+alter table public.profiles drop constraint if exists profiles_goal_check;
+alter table public.profiles add constraint profiles_goal_check
+    check (goal in ('general','hypertrophy','strength','endurance','fat_loss','recomp'));
+alter table public.profiles add column if not exists birth_year smallint check (birth_year between 1900 and 2100);
+alter table public.profiles add column if not exists diet text check (diet in ('good','improve','bad','pro'));
+alter table public.profiles add column if not exists auto_videos boolean;
+alter table public.privacy_events drop constraint if exists privacy_events_kind_check;
+alter table public.privacy_events add constraint privacy_events_kind_check
+    check (kind in ('data_consent','ai_consent','ai_revoked','export','terms','medical_ok'));
+
+-- Vídeos prontos, iguais para todas as contas. Ninguém altera pelo app; a lista entra só pelo SQL Editor.
+create table if not exists public.video_catalog (
+    channel text not null check (length(channel) between 1 and 60),
+    name text not null check (length(name) between 1 and 100),
+    muscle text not null check (length(muscle) between 1 and 40),
+    url text not null check (url ~ '^https://youtu\.be/[A-Za-z0-9_-]{11}$'),
+    primary key (channel, name)
+);
+alter table public.video_catalog enable row level security;
+revoke all on public.video_catalog from anon, authenticated;
+grant select on public.video_catalog to authenticated;
+drop policy if exists "quem entrou ve os videos prontos" on public.video_catalog;
+create policy "quem entrou ve os videos prontos" on public.video_catalog for select to authenticated using (true);
+
 do $$
 declare name text;
 begin
-    foreach name in array array['workouts','checkins','plans','profiles','videos','cardio','privacy_events','ai_usage'] loop
+    foreach name in array array['workouts','checkins','plans','profiles','videos','cardio','privacy_events','ai_usage','video_catalog'] loop
         execute format('drop policy if exists "exige a segunda etapa quando ligada" on public.%I', name);
         execute format('create policy "exige a segunda etapa quando ligada" on public.%I as restrictive for all to authenticated '
                        'using ((select private.session_ok())) with check ((select private.session_ok()))', name);
