@@ -3,11 +3,17 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 HAS_STREAMLIT = importlib.util.find_spec("streamlit") is not None
+
+
+def app_today():
+    """O dia do app, que é o de São Paulo; o computador dos testes pode estar em outro fuso."""
+    return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
 
 
 @unittest.skipUnless(HAS_STREAMLIT, "streamlit não instalado")
@@ -54,7 +60,7 @@ class CloudPanelTests(unittest.TestCase):
         self.assertEqual((again.duplicates, again.rejected), (2, []))
 
     def test_backup_restores_only_known_columns(self):
-        from datetime import datetime, timezone
+        from datetime import timezone
         data = {"profile": {"goal": "strength"}, "workouts": [], "plans": [], "videos": [], "privacy": [{"kind": "export"}],
                 "checkins": [{"date": "2026-12-30", "feeling": 4}],
                 "cardio": [{"id": "x", "date": "2026-12-30", "kind": "Esteira", "minutes": 30, "effort": "hard"}]}
@@ -123,7 +129,7 @@ class CloudPanelTests(unittest.TestCase):
 
     def account(self, events):
         """Classe com uma conta real, sem rede e com dados fictícios."""
-        demo = self.cloud.Demo(date.today())
+        demo = self.cloud.Demo(app_today())
 
         class Account(self.cloud.Cloud):
             def __init__(self):
@@ -161,7 +167,7 @@ class CloudPanelTests(unittest.TestCase):
         self.assertTrue(app.metric)
 
     def test_copy_reminder_opens_the_account_and_leaves_after_the_copy(self):
-        from datetime import datetime, timezone
+        from datetime import timezone
         from unittest.mock import patch
         events = [{"kind": "data_consent", "version": "2", "created_at": "2026-01-01T10:00:00+00:00"}]
         cloud, Account = self.cloud, self.account(events)
@@ -177,12 +183,12 @@ class CloudPanelTests(unittest.TestCase):
         self.assertFalse([b for b in app.button if b.key == "copy-reminder"])
 
     def test_demo_has_no_copy_reminder(self):
-        app = self.open_app(self.cloud.Demo(date.today()))
+        app = self.open_app(self.cloud.Demo(app_today()))
         self.assertTrue(app.tabs)
         self.assertFalse([b for b in app.button if b.key == "copy-reminder"])
 
     def test_evolution_opens_with_the_week_even_without_data(self):
-        store = self.cloud.Demo(date.today())
+        store = self.cloud.Demo(app_today())
         full = self.open_app(store)
         self.assertTrue([m for m in full.markdown if m.value.startswith("**Nesta semana:")])
         store._workouts, store._checkins, store._cardio = [], [], []
@@ -191,7 +197,7 @@ class CloudPanelTests(unittest.TestCase):
         self.assertTrue([m for m in empty.markdown if m.value.startswith("**Nesta semana: 0 de 3")])
 
     def test_person_adds_fixes_and_deletes_a_video(self):
-        store = self.cloud.Demo(date.today())
+        store = self.cloud.Demo(app_today())
         store._videos = []
         app = self.open_app(store)
 
@@ -270,7 +276,7 @@ class CloudPanelTests(unittest.TestCase):
         self.assertIn("Se houver uma conta", app.success[0].value)
 
     def test_first_interview_saves_measures_and_asks_for_the_doctor(self):
-        store = self.cloud.Demo(date.today())
+        store = self.cloud.Demo(app_today())
         store._profile, store._plans, store._checkins, store._workouts = None, [], [], []
         app = self.open_app(store)
 
@@ -286,7 +292,7 @@ class CloudPanelTests(unittest.TestCase):
         self.assertFalse(app.exception)
         saved = store.checkins()[0]
         self.assertEqual((saved["weight_kg"], saved["waist_cm"], saved["neck_cm"]), (82.5, 92.0, None))
-        self.assertEqual(store.profile()["birth_year"], date.today().year - 40)
+        self.assertEqual(store.profile()["birth_year"], app_today().year - 40)
         self.assertNotIn("weight_kg", store.profile())
         self.assertIn("médico", app.error[0].value)
         self.assertTrue(field(app.button, "Começar com esta ficha").disabled)
@@ -296,21 +302,52 @@ class CloudPanelTests(unittest.TestCase):
         self.assertEqual(len(store.plans()), 1)
         self.assertEqual([e["kind"] for e in store.privacy()], ["medical_ok"])
 
-    def test_ready_videos_appear_in_the_workout_without_searching(self):
-        store = self.cloud.Demo(date.today())
+    def press(self, app, label):
+        next(b for b in app.button if b.label == label).click().run()
+        self.assertFalse(app.exception)
+
+    def test_refused_video_can_be_replaced_and_stays_saved(self):
+        store = self.cloud.Demo(app_today())
         store._videos = []
         store._catalog = [{"name": "Agachamento Livre", "muscle": "Coxas", "url": "https://youtu.be/abc_DEF-123"}]
         app = self.open_app(store)
-        self.assertTrue([t for t in app.toggle if t.label == "Ver vídeo da execução"])
+        self.press(app, "Vamos treinar")
+        self.press(app, "Não, quero outro")
+        link = next(t for t in app.text_input if t.label.startswith("Cole o link"))
+        link.input("https://vimeo.com/1")
+        self.press(app, "Salvar para este exercício")
+        self.assertEqual((store.videos(), len(app.error)), ([], 1))
+        next(t for t in app.text_input if t.label.startswith("Cole o link")).input("https://www.youtube.com/watch?v=abc_DEF-999")
+        self.press(app, "Salvar para este exercício")
+        self.assertEqual(store.videos(), [{"name": "Agachamento livre", "muscle": "Pernas (joelho)", "url": "https://youtu.be/abc_DEF-999"}])
+        self.assertTrue([m for m in app.markdown if "vídeo que você salvou" in m.value])
+        self.press(app, "Voltar ao do Leandro Twin")
+        self.assertEqual(store.videos(), [])
+
+    def test_workout_starts_with_a_button_and_a_timer(self):
+        app = self.open_app(self.cloud.Demo(app_today()))
+        self.assertFalse([b for b in app.button if b.label == "Salvar série"])
+        self.press(app, "Vamos treinar")
+        self.assertTrue([b for b in app.button if b.label == "Salvar série"])
+        self.press(app, "Salvar série")
+        self.assertTrue([b for b in app.button if b.label == "Salvar série"])  # depois da primeira série, continua no treino
+
+    def test_ready_videos_appear_in_the_workout_without_searching(self):
+        store = self.cloud.Demo(app_today())
+        store._videos = []
+        store._catalog = [{"name": "Agachamento Livre", "muscle": "Coxas", "url": "https://youtu.be/abc_DEF-123"}]
+        app = self.open_app(store)
+        self.press(app, "Vamos treinar")
+        self.assertTrue([m for m in app.markdown if "Recomendamos o vídeo do Leandro Twin" in m.value])
         self.assertFalse(app.get("video"))
+        self.press(app, "Ver agora")
+        self.assertEqual(len(app.get("video")), 1)
         next(t for t in app.toggle if t.label.startswith("Vídeos automáticos")).set_value(False).run()
         self.assertFalse(app.exception)
         self.assertIs(store.profile()["auto_videos"], False)
 
     def test_applying_more_sets_keeps_the_start_of_the_plan(self):
-        from datetime import datetime
-        from zoneinfo import ZoneInfo
-        store = self.cloud.Demo(datetime.now(ZoneInfo("America/Sao_Paulo")).date())
+        store = self.cloud.Demo(app_today())
         store._profile["experience"] = "returning"
         store._checkins = []
         plan = store._plans[0]

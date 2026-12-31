@@ -48,11 +48,28 @@ class CoachTests(unittest.TestCase):
         self.assertEqual(self.coach.next_day(items, self.workouts(0, 2, plan_day="B"), TODAY), "B")
 
     def test_templates_are_valid_and_use_the_catalog(self):
-        for name, items in self.coach.TEMPLATES.items():
+        for name, items in self.coach.ALL_TEMPLATES.items():
             rows = [{"Dia": i["day"], "Exercício": i["exercise"], "Séries": i["sets"], "Repetições": i["reps"]} for i in items]
             self.assertEqual(self.coach.clean_plan(rows), items, name)
             self.assertLessEqual({i["exercise"] for i in items}, set(self.coach.CATALOG))
         self.assertEqual(len(self.coach.CATALOG), len(set(self.coach.CATALOG)))
+
+    def test_every_plan_explains_what_it_is_for(self):
+        c = self.coach
+        self.assertEqual(set(c.METHODS), set(c.ALL_TEMPLATES))
+        for info in [*c.METHODS.values(), *c.TECHNIQUES.values()]:
+            self.assertTrue(info["what"] and info["who"] and info["search"])
+        self.assertEqual(c.focus(c.TEMPLATES["ABC por grupos · 3 a 6 dias"], "A"), "peito, ombros e tríceps")
+        self.assertEqual(c.focus([{"day": "A", "exercise": "Meu exercício"}], "A"), "")
+
+    def test_advanced_plans_warn_beginners_and_stop_with_pain(self):
+        c, gvt = self.coach, "Treino alemão de volume (GVT) · 3 dias"
+        self.assertEqual(max(i["sets"] for i in c.ALL_TEMPLATES[gvt]), 10)
+        self.assertEqual(c.method_warning("ABC por grupos · 3 a 6 dias", self.profile(experience="new"), [], TODAY), None)
+        self.assertEqual(c.method_warning(gvt, self.profile(), [], TODAY), None)
+        for profile in (self.profile(experience="returning"), None):
+            self.assertEqual(c.method_warning(gvt, profile, [], TODAY)[0], "warn")
+        self.assertEqual(c.method_warning(gvt, self.profile(), self.day_rows(2, pain=True), TODAY)[0], "stop")
 
     def test_plan_errors_name_the_line(self):
         good = {"Dia": "A", "Exercício": "Supino", "Séries": 3, "Repetições": "8 - 12"}
