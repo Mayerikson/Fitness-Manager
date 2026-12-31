@@ -318,6 +318,40 @@ def should_change(plan: dict, workouts: list[dict], checkins: list[dict], profil
             "action": "A ficha ainda está funcionando. Trocar agora faria você recomeçar as cargas sem necessidade."}
 
 
+# Exercícios que movem mais de uma articulação: são os que mais rendem com uma série extra.
+MAIN_GROUPS = ("Peito", "Peito inclinado", "Costas (remada)", "Costas (puxada)", "Ombros", "Pernas (joelho)", "Posterior e glúteo")
+
+
+def grow_plan(plan: dict, workouts: list[dict], checkins: list[dict], profile: dict | None, today: date) -> dict | None:
+    """Já dá para subir para 3 séries nos principais? Só para quem começou ou voltou. Sugere; quem aplica é a pessoa."""
+    main = {name for group in MAIN_GROUPS for name in GROUPS[group]}
+    names = list(dict.fromkeys(i["exercise"] for i in plan["items"] if i["exercise"] in main and i["sets"] < 3))
+    if not names or not profile or profile["experience"] == "regular":
+        return None
+    start = date.fromisoformat((plan.get("started_at") or plan["used_at"])[:10])
+    week = (today - timedelta(days=6)).isoformat()
+    recent = [c for c in checkins if c["date"] >= week]
+    trained = {w["date"] for w in workouts if w["date"] >= start.isoformat()}
+    weeks = max(0, (today - start).days) // 7
+    waiting = {"exercises": names, "items": None}
+    if any(c.get("pain") or c.get("alert") or c.get("pain_areas") for c in recent):
+        return waiting | {"answer": "pain", "title": "Mantenha as séries por enquanto",
+                          "reason": "Você marcou dor nos últimos 7 dias. Com dor, não é hora de aumentar o treino."}
+    if weeks < 3 or len(trained) < 6:
+        return waiting | {"answer": "early", "title": "Ainda é cedo para mais séries",
+                          "reason": f"Você tem {weeks} de 3 semanas e {len(trained)} de 6 treinos nesta ficha. Quando completar, eu aviso."}
+    if max(trained) < (today - timedelta(days=14)).isoformat():
+        return waiting | {"answer": "early", "title": "Ainda é cedo para mais séries",
+                          "reason": "Faz mais de 2 semanas que você não treina. Retome com as séries de agora; depois eu aviso."}
+    if sum(c["feeling"] <= 2 for c in recent) >= 3:
+        return waiting | {"answer": "tired", "title": "Mantenha as séries por enquanto",
+                          "reason": "Você marcou cansaço em 3 ou mais dos últimos 7 dias. Recupere-se antes de aumentar."}
+    items = [item | {"sets": 3} if item["exercise"] in names else item for item in plan["items"]]
+    return {"answer": "yes", "title": "Você pode subir para 3 séries", "exercises": names, "items": items,
+            "reason": f"Você está há {weeks} semanas nesta ficha, fez {len(trained)} treinos e não marcou dor nem muito cansaço "
+                      "nos últimos 7 dias. O treino fica um pouco mais longo; mantenha a carga de agora."}
+
+
 def video(exercise: str, library: list[dict] = ()) -> tuple[str, bool]:
     """Link e se ele é um vídeo da lista (True) ou só uma busca (False)."""
     known = {row["name"].casefold(): row["url"] for row in library}

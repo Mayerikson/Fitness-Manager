@@ -101,6 +101,31 @@ class CloudPanelTests(unittest.TestCase):
         next(b for b in app.button if b.label == "Apagar").click().run()
         self.assertFalse([t for t in app.text if "Bicicleta · 30" in t.value])
 
+    def open_app(self, store):
+        """Abre a tela com uma conta fictícia, sem passar pelo login."""
+        from streamlit.testing.v1 import AppTest
+        app = AppTest.from_file(str(ROOT / "streamlit_nuvem" / "app.py"), default_timeout=30).run()
+        app.session_state["store"] = store
+        return app.run()
+
+    def test_applying_more_sets_keeps_the_start_of_the_plan(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        store = self.cloud.Demo(datetime.now(ZoneInfo("America/Sao_Paulo")).date())
+        store._profile["experience"] = "returning"
+        store._checkins = []
+        plan = store._plans[0]
+        plan["items"] = [item | {"sets": 2} for item in plan["items"]]
+        started = plan["started_at"]
+        app = self.open_app(store)
+        self.assertEqual(max(item["sets"] for item in store.plans()[0]["items"]), 2)  # nada muda sozinho
+        next(b for b in app.button if b.label == "Aplicar").click().run()
+        self.assertFalse(app.exception)
+        saved = store.plans()
+        self.assertEqual((len(saved), saved[0]["started_at"]), (1, started))
+        self.assertEqual(max(item["sets"] for item in saved[0]["items"]), 3)
+        self.assertFalse([b for b in app.button if b.label == "Aplicar"])
+
 
 if __name__ == "__main__":
     unittest.main()

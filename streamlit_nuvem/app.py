@@ -57,6 +57,7 @@ from coach import (
     cardio_week,
     clean_plan,
     days,
+    grow_plan,
     how_to_train,
     hurts,
     measures_reading,
@@ -310,6 +311,14 @@ def activate(name, items, plan_id=None):
     """Começa a usar uma ficha a partir de agora."""
     now = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
     st.session_state.store.save_plan({"id": plan_id or str(uuid4()), "name": name, "items": items, "used_at": now, "started_at": now})
+
+
+def update_plan(plan, items, name=None):
+    """Muda a ficha em uso sem reiniciar a contagem de semanas."""
+    st.session_state.store.save_plan({
+        "id": plan["id"], "name": name or plan["name"], "items": items,
+        "used_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+        "started_at": plan.get("started_at") or plan["used_at"]})
 
 
 def show_items(items):
@@ -793,6 +802,17 @@ def plan_page(data, day):
     if not profile:
         st.info("Para uma ficha feita para você, abra as opções de treino no fim desta aba e faça a entrevista.")
     st.subheader(plan["name"])
+    growth = grow_plan(plan, data["workouts"], data["checkins"], profile, day)
+    if growth and growth["answer"] == "yes":
+        with st.container(border=True):
+            st.markdown(f"**{growth['title']}**")
+            st.write(growth["reason"])
+            st.write(f"Muda só: {', '.join(growth['exercises'])}.")
+            if st.button("Aplicar", type="primary", width="stretch"):
+                update_plan(plan, growth["items"])
+                done("Ficha atualizada. Os exercícios principais agora têm 3 séries.")
+    elif growth:
+        st.caption(f"**{growth['title']}.** {growth['reason']}")
     with st.expander("Editar esta ficha"):
         st.caption("Mude séries, troque exercícios, apague ou acrescente linhas. Depois, salve.")
         rows = [{"Dia": i["day"], "Exercício": i["exercise"], "Séries": i["sets"], "Repetições": i["reps"]} for i in plan["items"]]
@@ -805,11 +825,7 @@ def plan_page(data, day):
             except ValueError as exc:
                 st.error(str(exc))
             else:
-                # Editar não reinicia a contagem de semanas da ficha.
-                st.session_state.store.save_plan({
-                    "id": plan["id"], "name": name.strip() or plan["name"], "items": items,
-                    "used_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
-                    "started_at": plan.get("started_at") or plan["used_at"]})
+                update_plan(plan, items, name.strip())
                 done("Ficha salva.")
     show_items(plan["items"])
 

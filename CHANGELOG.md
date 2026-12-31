@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.1.0-beta.23 — a ficha cresce com quem está voltando
+
+- Quem começou ou voltou recebe, na aba Ficha, a sugestão de subir os exercícios principais de 2 para 3 séries. Aparece depois de 3 semanas e 6 treinos na ficha.
+- Com dor nos últimos 7 dias, cansaço em 3 ou mais deles, ou mais de 2 semanas sem treinar, o app explica por que ainda não é hora.
+- Nada muda sozinho: só o botão **Aplicar** altera a ficha, sem reiniciar a contagem de semanas.
+
 ## 5.1.0-beta.22 — privacidade, segurança e tela de treino nova
 
 **Execute `supabase/schema.sql` antes de atualizar.**
