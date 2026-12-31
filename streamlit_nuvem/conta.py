@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import base64
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import streamlit as st
@@ -27,6 +27,16 @@ def ai_allowed(events: list[dict]) -> bool:
     """Vale a decisão mais recente, dentro da versão atual da política."""
     last = next((e for e in events if e["kind"] in ("ai_consent", "ai_revoked")), None)
     return bool(last) and last["kind"] == "ai_consent" and last["version"] == POLICY
+
+
+def last_copy(events: list[dict]) -> str | None:
+    return next((e["created_at"][:10] for e in events if e["kind"] == "export"), None)
+
+
+def needs_copy(workouts: list[dict], events: list[dict], day: date) -> bool:
+    """Já há treinos que valem a pena guardar e a última cópia tem mais de 30 dias, ou não existe."""
+    last = last_copy(events)
+    return len(workouts) >= 5 and (last is None or last < (day - timedelta(days=30)).isoformat())
 
 
 def consent(store, reload, leave) -> None:
@@ -71,7 +81,7 @@ def page(store, data: dict, day: date, *, demo: bool, reload, leave) -> None:
         reload("IA desligada." if allowed else "IA ligada.")
 
     st.markdown("#### Cópia dos seus dados")
-    last = next((e["created_at"][:10] for e in events if e["kind"] == "export"), None)
+    last = last_copy(events)
     st.write(f"Última cópia: {last[8:10]}/{last[5:7]}/{last[:4]}." if last else "Você ainda não baixou nenhuma cópia.")
     st.caption("O plano gratuito do banco não faz cópia automática. Baixe uma por mês e guarde em lugar seguro: ela tem dados de saúde.")
 

@@ -112,6 +112,32 @@ class CoachTests(unittest.TestCase):
         result = self.coach.workout_summary(entries, self.workouts(3, load=25), TODAY)
         self.assertEqual(result, {"exercises": 2, "sets": 2, "volume": 500, "records": ["Supino"]})
 
+    def week(self, workouts, cardio=(), plan=True):
+        items = [{"day": day, "exercise": "Supino", "sets": 3, "reps": "8-12"} for day in "ABC"] if plan else []
+        return self.coach.week_summary(workouts, list(cardio), items, TODAY)
+
+    def test_week_summary_without_data(self):
+        now, before = self.week([])
+        self.assertEqual(now, "Nesta semana: 0 de 3 treinos da ficha e 0 minutos de cardio.")
+        self.assertIsNone(before)
+
+    def test_week_summary_with_only_this_week(self):
+        now, before = self.week(self.workouts(0, 2), [{"date": TODAY.isoformat(), "minutes": 25}])  # 30/12 é quarta
+        self.assertEqual(now, "Nesta semana: 2 de 3 treinos da ficha e 25 minutos de cardio.")
+        self.assertIsNone(before)
+
+    def test_week_summary_compares_with_the_week_before(self):
+        workouts = self.workouts(0, load=30) + self.workouts(3, 5, load=25) + self.workouts(10, load=20)
+        cardio = [{"date": (TODAY - timedelta(days=3)).isoformat(), "minutes": 40}]
+        now, before = self.week(workouts, cardio)
+        self.assertEqual(now, "Nesta semana: 1 de 3 treinos da ficha, 0 minutos de cardio e 1 recorde de carga (Supino).")
+        self.assertEqual(before, "Na semana passada, inteira: 2 treinos, 40 minutos de cardio e 1 recorde de carga.")
+
+    def test_week_summary_does_not_charge_beyond_the_plan(self):
+        rows = self.workouts(0, 1, 2) + [w | {"id": "x"} for w in self.workouts(1)]
+        self.assertTrue(self.week(rows)[0].startswith("Nesta semana: 3 treinos, a ficha completa,"))
+        self.assertTrue(self.week(rows, plan=False)[0].startswith("Nesta semana: 3 treinos e"))
+
     def test_cardio_week_counts_seven_days(self):
         rows = [{"date": (TODAY - timedelta(days=n)).isoformat(), "minutes": 30} for n in (0, 6, 7)]
         self.assertIn("60 minutos", self.coach.cardio_week(rows, TODAY))
@@ -142,6 +168,42 @@ class CoachTests(unittest.TestCase):
         pain = [{"date": TODAY.isoformat(), "pain": True, "feeling": 3}]
         self.assertEqual(self.verdict(60, self.workouts(*range(1, 50, 3)), pain)["answer"], "adjust")
         self.assertIn("corpo inteiro", self.verdict(40, self.growing(3, 10, 17, 24), items=6)["action"])
+
+    def growth(self, started=28, trained=(1, 4, 8, 11, 15, 18), checkins=(), experience="returning", sets=2):
+        plan = {"started_at": (TODAY - timedelta(days=started)).isoformat(), "used_at": TODAY.isoformat(), "items": [
+            {"day": "A", "exercise": "Leg press", "sets": sets, "reps": "8-12"},
+            {"day": "A", "exercise": "Rosca direta", "sets": 2, "reps": "10-15"},
+            {"day": "B", "exercise": "Remada baixa", "sets": sets, "reps": "8-12"}]}
+        return self.coach.grow_plan(plan, self.workouts(*trained), list(checkins), self.profile(experience=experience), TODAY)
+
+    def day_rows(self, *ago, **values):
+        return [{"date": (TODAY - timedelta(days=n)).isoformat(), "pain": False, "feeling": 3} | values for n in ago]
+
+    def test_plan_waits_for_three_weeks_and_six_workouts(self):
+        self.assertEqual(self.growth(started=20)["answer"], "early")
+        self.assertEqual(self.growth(trained=(1, 4, 8, 11, 15))["answer"], "early")
+        self.assertEqual(self.growth(started=21)["answer"], "yes")
+        self.assertEqual(self.growth(started=70, trained=(30, 33, 36, 40, 43, 46))["answer"], "early")
+
+    def test_plan_grows_only_the_main_exercises(self):
+        result = self.growth()
+        self.assertEqual([item["sets"] for item in result["items"]], [3, 2, 3])
+        self.assertEqual(result["exercises"], ["Leg press", "Remada baixa"])
+        self.assertIn("6 treinos", result["reason"])
+
+    def test_plan_does_not_grow_with_pain(self):
+        for row in ({"pain": True}, {"alert": True}, {"pain_areas": ["Joelho"]}):
+            result = self.growth(checkins=self.day_rows(6, **row))
+            self.assertEqual((result["answer"], result["items"]), ("pain", None))
+        self.assertEqual(self.growth(checkins=self.day_rows(7, pain=True))["answer"], "yes")
+
+    def test_plan_does_not_grow_when_tired(self):
+        self.assertEqual(self.growth(checkins=self.day_rows(0, 2, 6, feeling=2))["answer"], "tired")
+        self.assertEqual(self.growth(checkins=self.day_rows(0, 2, 7, feeling=2))["answer"], "yes")
+
+    def test_nothing_to_grow(self):
+        self.assertIsNone(self.growth(sets=3))
+        self.assertIsNone(self.growth(experience="regular"))
 
     def test_measures_point_to_diet_not_to_the_plan(self):
         def rows(first, last, days=20):
@@ -176,6 +238,27 @@ class CoachTests(unittest.TestCase):
         self.assertEqual(pick([]), "Inferior 1")
         self.assertEqual(pick(["Joelho"]), "Superior 2")
         self.assertEqual(pick(["Ombro"]), "Inferior 1")
+
+    def test_youtube_links_become_the_short_form(self):
+        good = "https://youtu.be/abc_DEF-123"
+        for link in ("https://www.youtube.com/watch?v=abc_DEF-123", "https://www.youtube.com/watch?app=desktop&v=abc_DEF-123&t=42s",
+                     "https://youtu.be/abc_DEF-123?si=xyz", "  m.youtube.com/watch?v=abc_DEF-123 ", "http://youtube.com/shorts/abc_DEF-123?feature=share",
+                     "https://www.youtube.com/embed/abc_DEF-123", "https://www.youtube.com/live/abc_DEF-123", "https://music.youtube.com/watch?v=abc_DEF-123"):
+            self.assertEqual(self.coach.youtube(link), good, link)
+        for link in ("", "abc_DEF-123", "https://vimeo.com/12345678901", "https://youtube.com.golpe.net/watch?v=abc_DEF-123",
+                     "https://golpe.net/youtu.be/abc_DEF-123", "https://www.youtube.com/@canal", "https://www.youtube.com/watch?v=curto",
+                     "https://youtu.be/abc_DEF-123xx", "https://www.youtube.com/playlist?list=PLabc", "javascript:alert(1)//youtu.be/abc_DEF-123",
+                     "https://youtu.be@golpe.net/abc_DEF-123", "https://[youtu.be/abc_DEF-123"):
+            with self.assertRaisesRegex(ValueError, "YouTube", msg=link):
+                self.coach.youtube(link)
+
+    def test_video_form_explains_what_is_wrong(self):
+        library, link = [{"name": "Rosca", "muscle": "Bíceps", "url": "https://youtu.be/abc_DEF-123"}], "https://youtu.be/abc_DEF-124"
+        self.assertEqual(self.coach.clean_video(" Leg press ", " Pernas ", link, library), {"name": "Leg press", "muscle": "Pernas", "url": link})
+        for name, muscle, text in (("", "Pernas", "nome"), ("x" * 101, "Pernas", "nome"), ("Leg", "", "grupo"), ("rosca", "Bíceps", "Já existe")):
+            with self.assertRaisesRegex(ValueError, text):
+                self.coach.clean_video(name, muscle, link, library)
+        self.assertEqual(self.coach.clean_video("rosca", "Bíceps", link, library, old="Rosca")["name"], "rosca")
 
     def test_library_is_used_by_exact_name_and_equivalent(self):
         c = self.coach

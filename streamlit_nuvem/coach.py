@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 from datetime import date, timedelta
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import parse_qs, quote_plus, urlsplit
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
@@ -206,6 +207,53 @@ def workout_summary(entries: list[dict], workouts: list[dict], today: date) -> d
             "records": [name for name, load in now.items() if name in best and load > best[name]]}
 
 
+def _records(workouts: list[dict], first: str, last: str) -> list[str]:
+    """Exercícios em que a maior carga do período passou de tudo o que veio antes."""
+    before: dict[str, float] = {}
+    during: dict[str, float] = {}
+    for workout in workouts:
+        target = before if workout["date"] < first else during if workout["date"] <= last else {}
+        for entry in workout["entries"]:
+            target[entry["exercise"]] = max(target.get(entry["exercise"], 0), entry["loadKg"])
+    return [name for name, load in during.items() if name in before and load > before[name]]
+
+
+def week_summary(workouts: list[dict], cardio: list[dict], items: list[dict], today: date) -> tuple[str, str | None]:
+    """A semana (de segunda a domingo) em uma frase, e a anterior, quando já havia registros. Informa, não cobra."""
+    def count(number, one, many):
+        return f"{number} {one if number == 1 else many}"
+
+    def read(monday, planned):
+        first, last = monday.isoformat(), (monday + timedelta(days=6)).isoformat()
+        trained = len({w["date"] for w in workouts if first <= w["date"] <= last})
+        minutes = sum(c["minutes"] for c in cardio if first <= c["date"] <= last)
+        records = _records(workouts, first, last)
+        if planned and trained < planned:
+            text = f"{trained} de {count(planned, 'treino', 'treinos')} da ficha"
+        else:
+            text = count(trained, "treino", "treinos") + (", a ficha completa" if planned else "")
+        parts = [text, f"{count(minutes, 'minuto', 'minutos')} de cardio"]
+        if records:
+            parts.append(count(len(records), "recorde de carga", "recordes de carga"))
+        return parts, records
+
+    def sentence(parts):
+        # A vírgula fecha o aposto de "3 treinos, a ficha completa, e ...".
+        glue = ", e " if len(parts) == 2 and "," in parts[0] else " e "
+        return ", ".join(parts[:-1]) + glue + parts[-1]
+
+    monday = today - timedelta(days=today.weekday())
+    parts, records = read(monday, len(days(items)))
+    now = f"Nesta semana: {sentence(parts)}" + (f" ({', '.join(records)})" if 0 < len(records) <= 2 else "") + "."
+    previous = monday - timedelta(days=7)
+    dates = [row["date"] for row in [*workouts, *cardio]]
+    if not any(day < monday.isoformat() for day in dates):
+        return now, None
+    if not any(previous.isoformat() <= day < monday.isoformat() for day in dates):
+        return now, "Na semana passada, nada registrado."
+    return now, f"Na semana passada, inteira: {sentence(read(previous, 0)[0])}."
+
+
 def cardio_week(rows: list[dict], today: date) -> str:
     """Quanto de atividade aeróbica nos últimos 7 dias, com a referência geral da OMS para adultos."""
     since = (today - timedelta(days=6)).isoformat()
@@ -318,6 +366,40 @@ def should_change(plan: dict, workouts: list[dict], checkins: list[dict], profil
             "action": "A ficha ainda está funcionando. Trocar agora faria você recomeçar as cargas sem necessidade."}
 
 
+# Exercícios que movem mais de uma articulação: são os que mais rendem com uma série extra.
+MAIN_GROUPS = ("Peito", "Peito inclinado", "Costas (remada)", "Costas (puxada)", "Ombros", "Pernas (joelho)", "Posterior e glúteo")
+
+
+def grow_plan(plan: dict, workouts: list[dict], checkins: list[dict], profile: dict | None, today: date) -> dict | None:
+    """Já dá para subir para 3 séries nos principais? Só para quem começou ou voltou. Sugere; quem aplica é a pessoa."""
+    main = {name for group in MAIN_GROUPS for name in GROUPS[group]}
+    names = list(dict.fromkeys(i["exercise"] for i in plan["items"] if i["exercise"] in main and i["sets"] < 3))
+    if not names or not profile or profile["experience"] == "regular":
+        return None
+    start = date.fromisoformat((plan.get("started_at") or plan["used_at"])[:10])
+    week = (today - timedelta(days=6)).isoformat()
+    recent = [c for c in checkins if c["date"] >= week]
+    trained = {w["date"] for w in workouts if w["date"] >= start.isoformat()}
+    weeks = max(0, (today - start).days) // 7
+    waiting = {"exercises": names, "items": None}
+    if any(c.get("pain") or c.get("alert") or c.get("pain_areas") for c in recent):
+        return waiting | {"answer": "pain", "title": "Mantenha as séries por enquanto",
+                          "reason": "Você marcou dor nos últimos 7 dias. Com dor, não é hora de aumentar o treino."}
+    if weeks < 3 or len(trained) < 6:
+        return waiting | {"answer": "early", "title": "Ainda é cedo para mais séries",
+                          "reason": f"Você tem {weeks} de 3 semanas e {len(trained)} de 6 treinos nesta ficha. Quando completar, eu aviso."}
+    if max(trained) < (today - timedelta(days=14)).isoformat():
+        return waiting | {"answer": "early", "title": "Ainda é cedo para mais séries",
+                          "reason": "Faz mais de 2 semanas que você não treina. Retome com as séries de agora; depois eu aviso."}
+    if sum(c["feeling"] <= 2 for c in recent) >= 3:
+        return waiting | {"answer": "tired", "title": "Mantenha as séries por enquanto",
+                          "reason": "Você marcou cansaço em 3 ou mais dos últimos 7 dias. Recupere-se antes de aumentar."}
+    items = [item | {"sets": 3} if item["exercise"] in names else item for item in plan["items"]]
+    return {"answer": "yes", "title": "Você pode subir para 3 séries", "exercises": names, "items": items,
+            "reason": f"Você está há {weeks} semanas nesta ficha, fez {len(trained)} treinos e não marcou dor nem muito cansaço "
+                      "nos últimos 7 dias. O treino fica um pouco mais longo; mantenha a carga de agora."}
+
+
 def video(exercise: str, library: list[dict] = ()) -> tuple[str, bool]:
     """Link e se ele é um vídeo da lista (True) ou só uma busca (False)."""
     known = {row["name"].casefold(): row["url"] for row in library}
@@ -325,6 +407,43 @@ def video(exercise: str, library: list[dict] = ()) -> tuple[str, bool]:
     if found:
         return found, True
     return f"https://www.youtube.com/results?search_query={quote_plus('como fazer ' + exercise + ' execução')}", False
+
+
+YOUTUBE = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"}
+
+
+def youtube(link: str) -> str:
+    """Aceita os formatos comuns de link do YouTube e devolve https://youtu.be/ID, o único que o banco guarda."""
+    text = link.strip()
+    try:
+        parts = urlsplit(text if "://" in text else f"https://{text}")
+        host, path = (parts.netloc or "").lower(), parts.path.strip("/").split("/")
+    except ValueError:
+        parts, host, path = None, "", []
+    ident = ""
+    if parts and parts.scheme in ("http", "https"):
+        if host in ("youtu.be", "www.youtu.be"):
+            ident = path[0]
+        elif host in YOUTUBE and path[0] == "watch":
+            ident = parse_qs(parts.query).get("v", [""])[0]
+        elif host in YOUTUBE and path[0] in ("shorts", "embed", "live") and len(path) > 1:
+            ident = path[1]
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", ident):
+        raise ValueError("Não reconheci este link. Abra o vídeo no YouTube, toque em Compartilhar, copie o link e cole aqui. "
+                         "Canais e listas não funcionam.")
+    return f"https://youtu.be/{ident}"
+
+
+def clean_video(name: str, muscle: str | None, link: str, library: list[dict], old: str | None = None) -> dict:
+    """Confere o vídeo digitado. Levanta ValueError com o que corrigir."""
+    name, muscle = name.strip(), (muscle or "").strip()
+    if not 1 <= len(name) <= 100:
+        raise ValueError("Escreva o nome do vídeo, com até 100 letras.")
+    if not 1 <= len(muscle) <= 40:
+        raise ValueError("Escolha ou escreva o grupo, com até 40 letras.")
+    if any(row["name"].casefold() == name.casefold() and row["name"] != old for row in library):
+        raise ValueError("Já existe um vídeo com esse nome. Use outro nome ou corrija o que já está na lista.")
+    return {"name": name, "muscle": muscle, "url": youtube(link)}
 
 
 def hurts(exercise: str, checkin: dict | None, library: list[dict] = ()) -> bool:

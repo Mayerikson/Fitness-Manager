@@ -101,6 +101,120 @@ class CloudPanelTests(unittest.TestCase):
         next(b for b in app.button if b.label == "Apagar").click().run()
         self.assertFalse([t for t in app.text if "Bicicleta · 30" in t.value])
 
+    def open_app(self, store):
+        """Abre a tela com uma conta fictícia, sem passar pelo login."""
+        from streamlit.testing.v1 import AppTest
+        app = AppTest.from_file(str(ROOT / "streamlit_nuvem" / "app.py"), default_timeout=30).run()
+        app.session_state["store"] = store
+        return app.run()
+
+    def test_copy_reminder_needs_five_workouts_and_an_old_copy(self):
+        import conta
+        today, five = date(2026, 12, 30), [{"id": str(n)} for n in range(5)]
+        def copied(day):
+            return [{"kind": "ai_consent", "created_at": "2026-12-30T10:00:00+00:00"},
+                    {"kind": "export", "created_at": f"{day}T10:00:00+00:00"}]
+        self.assertTrue(conta.needs_copy(five, [], today))
+        self.assertFalse(conta.needs_copy(five[:4], [], today))
+        self.assertTrue(conta.needs_copy(five, copied("2026-11-29"), today))
+        self.assertFalse(conta.needs_copy(five, copied("2026-11-30"), today))
+
+    def test_copy_reminder_opens_the_account_and_leaves_after_the_copy(self):
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        cloud, events = self.cloud, [{"kind": "data_consent", "version": "1", "created_at": "2026-01-01T10:00:00+00:00"}]
+        demo = cloud.Demo(date.today())
+
+        class Account(cloud.Cloud):  # conta real, sem rede
+            def __init__(self):
+                self.email, self.factor, self._refresh = "a@b.c", None, "x"
+
+            def _rows(self, name, *_):
+                rows = events if name == "privacy_events" else getattr(demo, "profile" if name == "profiles" else name)()
+                return [rows] if isinstance(rows, dict) else rows
+
+        with patch.object(cloud, "Cloud", Account):
+            app = self.open_app(Account())
+            self.assertFalse(app.exception)
+            next(b for b in app.button if b.key == "copy-reminder").click().run()
+            self.assertIn("Conta e privacidade", [s.value for s in app.subheader])
+            events.insert(0, {"kind": "export", "version": "1", "created_at": datetime.now(timezone.utc).isoformat()})
+            del app.session_state["data"]
+            next(b for b in app.button if b.label == "← Voltar ao treino").click().run()
+        self.assertFalse(app.exception)
+        self.assertFalse([b for b in app.button if b.key == "copy-reminder"])
+
+    def test_demo_has_no_copy_reminder(self):
+        app = self.open_app(self.cloud.Demo(date.today()))
+        self.assertTrue(app.tabs)
+        self.assertFalse([b for b in app.button if b.key == "copy-reminder"])
+
+    def test_evolution_opens_with_the_week_even_without_data(self):
+        store = self.cloud.Demo(date.today())
+        full = self.open_app(store)
+        self.assertTrue([m for m in full.markdown if m.value.startswith("**Nesta semana:")])
+        store._workouts, store._checkins, store._cardio = [], [], []
+        empty = self.open_app(store)
+        self.assertFalse(empty.exception)
+        self.assertTrue([m for m in empty.markdown if m.value.startswith("**Nesta semana: 0 de 3")])
+
+    def test_person_adds_fixes_and_deletes_a_video(self):
+        store = self.cloud.Demo(date.today())
+        store._videos = []
+        app = self.open_app(store)
+
+        def field(items, label):
+            return next(i for i in items if i.label == label)
+
+        def press(label):
+            field(app.button, label).click().run()
+            self.assertFalse(app.exception)
+
+        field(app.text_input, "Nome do vídeo").input("Leg press")
+        field(app.selectbox, "Grupo do vídeo").select("Quadríceps")
+        field(app.text_input, "Link do YouTube").input("https://vimeo.com/1")
+        press("Adicionar vídeo")
+        self.assertIn("YouTube", app.error[0].value)
+        self.assertEqual(store.videos(), [])
+        field(app.text_input, "Link do YouTube").input("https://www.youtube.com/watch?v=abc_DEF-123")
+        press("Adicionar vídeo")
+        self.assertEqual(store.videos(), [{"name": "Leg press", "muscle": "Quadríceps", "url": "https://youtu.be/abc_DEF-123"}])
+        self.assertFalse(app.get("video"))  # nada carrega antes de a pessoa pedir
+        field(app.selectbox, "Qual vídeo?").select_index(0).run()
+        self.assertFalse(app.get("video"))
+        field(app.text_input, "Nome").input("Leg press 45")
+        press("Salvar correção")
+        self.assertEqual([v["name"] for v in store.videos()], ["Leg press 45"])
+        field(app.selectbox, "Qual vídeo?").select_index(0).run()
+        press("Apagar vídeo")
+        self.assertEqual(store.videos(), [])
+
+    def test_renaming_a_video_saves_the_new_one_before_deleting_the_old(self):
+        store, calls = self.cloud.Cloud.__new__(self.cloud.Cloud), []
+        store._table = lambda method, name, **options: calls.append((method, options["params"]))
+        store.save_video({"name": "Leg press", "muscle": "Pernas", "url": "https://youtu.be/abc_DEF-123"}, "Leg")
+        self.assertEqual(calls, [("POST", {"on_conflict": "user_id,name"}), ("DELETE", {"name": "eq.Leg"})])
+        store.save_video({"name": "Leg press"}, "Leg press")
+        self.assertEqual(len(calls), 3)
+
+    def test_applying_more_sets_keeps_the_start_of_the_plan(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        store = self.cloud.Demo(datetime.now(ZoneInfo("America/Sao_Paulo")).date())
+        store._profile["experience"] = "returning"
+        store._checkins = []
+        plan = store._plans[0]
+        plan["items"] = [item | {"sets": 2} for item in plan["items"]]
+        started = plan["started_at"]
+        app = self.open_app(store)
+        self.assertEqual(max(item["sets"] for item in store.plans()[0]["items"]), 2)  # nada muda sozinho
+        next(b for b in app.button if b.label == "Aplicar").click().run()
+        self.assertFalse(app.exception)
+        saved = store.plans()
+        self.assertEqual((len(saved), saved[0]["started_at"]), (1, started))
+        self.assertEqual(max(item["sets"] for item in saved[0]["items"]), 3)
+        self.assertFalse([b for b in app.button if b.label == "Aplicar"])
+
 
 if __name__ == "__main__":
     unittest.main()

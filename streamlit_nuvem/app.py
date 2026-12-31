@@ -45,6 +45,7 @@ from coach import (
     EXPERIENCE,
     FEELINGS,
     GOALS,
+    GROUPS,
     PAIN_AREAS,
     REST,
     TEMPLATES,
@@ -56,7 +57,9 @@ from coach import (
     body_fat,
     cardio_week,
     clean_plan,
+    clean_video,
     days,
+    grow_plan,
     how_to_train,
     hurts,
     measures_reading,
@@ -65,6 +68,7 @@ from coach import (
     review,
     should_change,
     video,
+    week_summary,
     workout_summary,
 )
 
@@ -312,6 +316,14 @@ def activate(name, items, plan_id=None):
     st.session_state.store.save_plan({"id": plan_id or str(uuid4()), "name": name, "items": items, "used_at": now, "started_at": now})
 
 
+def update_plan(plan, items, name=None):
+    """Muda a ficha em uso sem reiniciar a contagem de semanas."""
+    st.session_state.store.save_plan({
+        "id": plan["id"], "name": name or plan["name"], "items": items,
+        "used_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+        "started_at": plan.get("started_at") or plan["used_at"]})
+
+
 def show_items(items):
     for name in days(items):
         with st.container(border=True):
@@ -432,6 +444,11 @@ def tell_form():
 
 
 # ---------- treino ----------
+
+def copy_reminder(data):
+    why = "Sua cópia dos dados tem mais de 30 dias" if conta.last_copy(data["privacy"]) else "Seus dados ainda não têm cópia"
+    st.button(f"{why}. **Fazer uma cópia**", key="copy-reminder", icon=":material/save:", type="tertiary", on_click=open_page, args=("conta",))
+
 
 def how_i_am(checkin, day):
     quick = st.pills("Como você está hoje?", list(QUICK), key=f"quick-{day}-{(checkin or {}).get('feeling')}")
@@ -699,6 +716,10 @@ def weekly_bars(rows, field, axis):
 def progress(data, day, demo):
     workouts, checkins = data["workouts"], data["checkins"]
     plan = data["plans"][0] if data["plans"] else None
+    now, before = week_summary(workouts, data["cardio"], plan["items"] if plan else [], day)
+    st.markdown(f"**{now}**")
+    if before:
+        st.caption(before)
     if not workouts and not checkins and not data["cardio"]:
         st.info("Registre um treino ou o seu dia para ver a evolução aqui.")
         return
@@ -767,9 +788,45 @@ def progress(data, day, demo):
 # ---------- vídeos ----------
 
 def video_page(data):
-    if not data["videos"]:
-        st.info("Sua biblioteca de vídeos está vazia.")
-        return
+    if data["videos"]:
+        watch(data)
+    else:
+        st.info("Sua biblioteca de vídeos está vazia. Adicione o primeiro abaixo.")
+    muscles = list(dict.fromkeys([*GROUPS, *(v["muscle"] for v in data["videos"])]))
+    with st.expander("➕ Adicionar um vídeo", expanded=not data["videos"]), st.form(f"video-new-{len(data['videos'])}"):
+        name = st.text_input("Nome do vídeo", max_chars=100, help="Com o mesmo nome do exercício da ficha, ele também aparece na aba Treino.")
+        muscle = st.selectbox("Grupo do vídeo", muscles, index=None, placeholder="Escolha ou digite", accept_new_options=True)
+        link = st.text_input("Link do YouTube", max_chars=300, placeholder="https://youtu.be/...")
+        if st.form_submit_button("Adicionar vídeo", type="primary", width="stretch"):
+            keep_video(data, name, muscle, link)
+    if data["videos"]:
+        with st.expander("Corrigir ou apagar um vídeo"):
+            row = st.selectbox("Qual vídeo?", data["videos"], index=None, placeholder="Escolha", format_func=lambda v: v["name"],
+                               key=f"video-edit-{len(data['videos'])}-{hash(json.dumps(data['videos']))}")
+            if row:
+                with st.form(f"video-{row['name']}"):
+                    name = st.text_input("Nome", row["name"], max_chars=100)
+                    muscle = st.selectbox("Grupo muscular", muscles, index=muscles.index(row["muscle"]), accept_new_options=True)
+                    link = st.text_input("Link", row["url"], max_chars=300)
+                    if st.form_submit_button("Salvar correção", type="primary", width="stretch"):
+                        keep_video(data, name, muscle, link, row["name"])
+                if st.button("Apagar vídeo", width="stretch"):
+                    st.session_state.store.delete_video(row["name"])
+                    done("Vídeo apagado da sua lista.")
+    st.caption("Vídeos do YouTube pertencem aos seus autores. O app não tem parceria com eles nem ganha com as visualizações.")
+
+
+def keep_video(data, name, muscle, link, old=None):
+    try:
+        row = clean_video(name, muscle, link, data["videos"], old)
+    except ValueError as exc:
+        st.error(str(exc))
+    else:
+        st.session_state.store.save_video(row, old)
+        done("Vídeo salvo.")
+
+
+def watch(data):
     term = st.text_input("Procurar", placeholder="Exemplo: rosca, agachamento, alongamento").strip().casefold()
     muscles = list(dict.fromkeys(v["muscle"] for v in data["videos"]))
     if term:
@@ -793,6 +850,17 @@ def plan_page(data, day):
     if not profile:
         st.info("Para uma ficha feita para você, abra as opções de treino no fim desta aba e faça a entrevista.")
     st.subheader(plan["name"])
+    growth = grow_plan(plan, data["workouts"], data["checkins"], profile, day)
+    if growth and growth["answer"] == "yes":
+        with st.container(border=True):
+            st.markdown(f"**{growth['title']}**")
+            st.write(growth["reason"])
+            st.write(f"Muda só: {', '.join(growth['exercises'])}.")
+            if st.button("Aplicar", type="primary", width="stretch"):
+                update_plan(plan, growth["items"])
+                done("Ficha atualizada. Os exercícios principais agora têm 3 séries.")
+    elif growth:
+        st.caption(f"**{growth['title']}.** {growth['reason']}")
     with st.expander("Editar esta ficha"):
         st.caption("Mude séries, troque exercícios, apague ou acrescente linhas. Depois, salve.")
         rows = [{"Dia": i["day"], "Exercício": i["exercise"], "Séries": i["sets"], "Repetições": i["reps"]} for i in plan["items"]]
@@ -805,11 +873,7 @@ def plan_page(data, day):
             except ValueError as exc:
                 st.error(str(exc))
             else:
-                # Editar não reinicia a contagem de semanas da ficha.
-                st.session_state.store.save_plan({
-                    "id": plan["id"], "name": name.strip() or plan["name"], "items": items,
-                    "used_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
-                    "started_at": plan.get("started_at") or plan["used_at"]})
+                update_plan(plan, items, name.strip())
                 done("Ficha salva.")
     show_items(plan["items"])
 
@@ -916,8 +980,14 @@ try:
         st.stop()
     tabs = st.tabs(["Treino", "Meu dia", "Evolução", "Ficha", "Vídeos"])
     with tabs[0]:
+        remind = not demo and conta.needs_copy(data["workouts"], data["privacy"], day)
+        started = any(w["date"] == day.isoformat() for w in data["workouts"])
+        if remind and not started:
+            copy_reminder(data)
         training(data, day)
         activities(data, day)
+        if remind and started:  # no meio do treino, o aviso não disputa espaço com as séries
+            copy_reminder(data)
     with tabs[1]:
         my_day(data, day)
     with tabs[2]:

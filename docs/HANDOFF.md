@@ -24,7 +24,7 @@ Registro pessoal de musculação, alimentação, medidas e corrida, em portuguê
 
 Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios e materiais do curso privado. Exemplos e testes usam só dados fictícios.
 
-## Verificação da 5.1.0-beta.22 (30/12/2026)
+## Verificação da 5.1.0-beta.26 (30/12/2026)
 
 | Status | Item | Evidência |
 | --- | --- | --- |
@@ -39,12 +39,16 @@ Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios
 | NOT_RUN | Primeiro treino real do celular até o painel | aguarda o dono
 | PASS | Chamada real ao Gemini, por voz | o dono gravou no app publicado e confirmou o que foi entendido |
 | PASS | Autorização, cópia, restauração, exclusão e segunda etapa | Chromium em tela de celular contra servidor local; ataques diretos às regras no PostgreSQL 16 |
+| PASS | Sugestão de mais séries, com **Aplicar** | testes de regra e de tela; Chromium 390 x 844, claro e escuro, com dados fictícios |
+| PASS | Lembrete de cópia | testes de regra e de tela com conta simulada; Chromium 390 x 844, claro e escuro |
+| PASS | Resumo da semana | zero dados, uma semana e várias: testes e Chromium 390 x 844, claro e escuro |
+| PASS | Vídeos da própria pessoa | links aceitos e recusados, tela com dados fictícios, Chromium 390 x 844, claro e escuro |
 | NOT_RUN | Segunda etapa no projeto real | aguarda o dono ligar com o próprio autenticador |
 | NOT_RUN | Celular físico, Safari, Windows, bot real do Telegram, transcrição real e GitHub Actions | fora do ambiente desta verificação |
 
 ## Próxima ação
 
-Seguir `docs/NUVEM.md`, abrir o app no celular e usá-lo em treinos reais por 3 a 4 semanas antes de criar funcionalidades. A biblioteca de vídeos é importada direto na tabela `videos`; a lista de terceiros não vai para o Git. Escolher a licença (`LICENSE-STATUS.md`).
+Seguir `docs/NUVEM.md`, abrir o app no celular e usá-lo em treinos reais por 3 a 4 semanas antes de criar funcionalidades. Vídeos entram pela aba Vídeos; uma lista grande ainda pode ser importada direto na tabela `videos`. A lista de terceiros não vai para o Git. Escolher a licença (`LICENSE-STATUS.md`).
 
 ## Ao concluir uma mudança
 

@@ -222,6 +222,15 @@ class Cloud:
     def cardio(self) -> list[dict]:
         return self._rows("cardio", TABLES["cardio"], "date.desc,id")
 
+    def save_video(self, row: dict, old: str | None = None) -> None:
+        """Grava o vídeo. Ao mudar o nome, o antigo só é apagado depois que o novo foi salvo."""
+        self._save("videos", "name", row)
+        if old and old != row["name"]:
+            self.delete_video(old)
+
+    def delete_video(self, name: str) -> None:
+        self._table("DELETE", "videos", params={"name": f"eq.{name}"})
+
     def save_cardio(self, row: dict) -> None:
         self._save("cardio", "id", row)
 
@@ -257,7 +266,8 @@ class Demo:
     refresh_token = ""
 
     def __init__(self, today: date):
-        from coach import TEMPLATES
+        from coach import TEMPLATES, VIDEOS
+        self._videos = [{"name": name, "muscle": "Exemplos", "url": url} for name, url in VIDEOS.items()]
         self._workouts = demo_workouts(today)
         self._checkins = [{"date": (today - timedelta(days=n)).isoformat(), "feeling": (4, 3, 5, 4, 2, 3)[n % 6],
                            "sleep_hours": (7.5, 6, 8)[n % 3], "weight_kg": round(80 + n * 0.05 + (n % 3) * 0.2, 1),
@@ -287,8 +297,13 @@ class Demo:
         return []
 
     def videos(self):
-        from coach import VIDEOS
-        return [{"name": name, "muscle": "Exemplos", "url": url} for name, url in VIDEOS.items()]
+        return sorted(self._videos, key=lambda row: (row["muscle"], row["name"]))
+
+    def save_video(self, row, old=None):
+        self._videos = [v for v in self._videos if v["name"] not in (row["name"], old)] + [row]
+
+    def delete_video(self, name):
+        self._videos = [v for v in self._videos if v["name"] != name]
 
     def cardio(self):
         return sorted(self._cardio, key=lambda row: row["date"], reverse=True)

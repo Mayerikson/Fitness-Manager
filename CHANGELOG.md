@@ -1,5 +1,27 @@
 # Changelog
 
+## 5.1.0-beta.26 — seus próprios vídeos
+
+- Aba Vídeos: adicionar, corrigir e apagar um vídeo por nome, grupo e link do YouTube. Aceita os links comuns (navegador, celular, Shorts e compartilhar) e recusa o resto com explicação.
+- Com o mesmo nome do exercício da ficha, o vídeo também aparece na aba Treino.
+- Nenhum vídeo carrega antes de a pessoa pedir, e a tela avisa que os vídeos pertencem aos autores.
+
+## 5.1.0-beta.25 — a semana em uma frase
+
+- A aba Evolução começa com o resumo da semana: treinos feitos contra os dias da ficha, minutos de cardio e recordes de carga. Logo abaixo, a semana anterior para comparar.
+- A semana vai de segunda a domingo. Não há sequência de dias nem cobrança.
+
+## 5.1.0-beta.24 — lembrete de cópia dos dados
+
+- Aviso discreto na aba Treino quando há 5 ou mais treinos e a última cópia não existe ou tem mais de 30 dias. O botão abre Conta e privacidade, e o aviso some depois de baixar.
+- Durante o treino, o aviso vai para o fim da tela.
+
+## 5.1.0-beta.23 — a ficha cresce com quem está voltando
+
+- Quem começou ou voltou recebe, na aba Ficha, a sugestão de subir os exercícios principais de 2 para 3 séries. Aparece depois de 3 semanas e 6 treinos na ficha.
+- Com dor nos últimos 7 dias, cansaço em 3 ou mais deles, ou mais de 2 semanas sem treinar, o app explica por que ainda não é hora.
+- Nada muda sozinho: só o botão **Aplicar** altera a ficha, sem reiniciar a contagem de semanas.
+
 ## 5.1.0-beta.22 — privacidade, segurança e tela de treino nova
 
 **Execute `supabase/schema.sql` antes de atualizar.**
