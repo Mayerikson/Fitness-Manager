@@ -387,6 +387,45 @@ class CloudPanelTests(unittest.TestCase):
         self.assertEqual((bar.count('"on"'), bar.count("--part:50%"), bar.count("<i></i>")), (1, 1, 1))
         self.assertIn("1 de 3 exercícios", bar)
 
+    def test_saving_a_set_reads_again_only_the_workouts(self):
+        reads, original = [], self.cloud.Demo
+
+        class Counting(original):
+            pass
+        for name in ("workouts", "checkins", "plans", "profile", "cardio", "videos", "privacy", "catalog"):
+            def read(store, name=name):
+                reads.append(name)
+                return getattr(original, name)(store)
+            setattr(Counting, name, read)
+        from unittest.mock import patch
+        with patch.object(self.cloud, "Demo", Counting):
+            app = self.open_app(Counting(app_today()))
+            self.assertEqual(len(reads), 8)
+            self.press(app, "Vamos treinar")
+            self.assertEqual(len(reads), 8)
+            reads.clear()
+            self.press(app, "Salvar série")
+        self.assertEqual(set(reads), {"workouts"})
+
+    def test_expired_session_is_renewed_once_by_parallel_reads(self):
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+        from types import SimpleNamespace
+        store = self.cloud.Cloud.__new__(self.cloud.Cloud)
+        store.key, store._access, store._expires, store._lock, renewals = "k", "velho", 9e12, threading.Lock(), []
+
+        def send(method, path, headers, **_):
+            good = headers["Authorization"] == "Bearer novo"
+            return SimpleNamespace(status_code=200 if good else 401, ok=good)
+
+        def renew():
+            renewals.append(1)
+            store._access = "novo"
+        store._send, store._renew = send, renew
+        with ThreadPoolExecutor(8) as pool:
+            self.assertTrue(all(answer.ok for answer in pool.map(lambda _: store._table("GET", "x"), range(8))))
+        self.assertEqual(len(renewals), 1)
+
     def test_workout_starts_with_a_button_and_a_timer(self):
         app = self.open_app(self.cloud.Demo(app_today()))
         self.assertFalse([b for b in app.button if b.label == "Salvar série"])

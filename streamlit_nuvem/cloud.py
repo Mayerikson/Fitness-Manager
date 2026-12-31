@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 
@@ -71,6 +72,7 @@ class Cloud:
     def __init__(self, url: str, key: str, email: str = "", password: str = "", *, refresh: str = ""):
         if not is_public_key(key):
             raise CloudError("A chave configurada é secreta. Use a chave publicável do Supabase.")
+        self._http, self._used, self._lock = None, 0.0, threading.Lock()
         self.url, self.key, self.email = url.rstrip("/"), key, email
         if refresh:
             self._refresh = refresh
@@ -82,9 +84,18 @@ class Cloud:
     def refresh_token(self) -> str:
         return self._refresh
 
+    def _connection(self) -> requests.Session:
+        """Reaproveita a conexão: abrir uma nova a cada pedido custa mais que o próprio pedido. Parada há 30 s, ela é refeita."""
+        now = time.monotonic()
+        if self._http is None or now - self._used > 30:
+            self._http = requests.Session()
+            self._http.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=8))
+        self._used = now
+        return self._http
+
     def _send(self, method: str, path: str, **options):
         try:
-            response = requests.request(method, self.url + path, timeout=15, **options)
+            response = self._connection().request(method, self.url + path, timeout=15, **options)
         except requests.RequestException as exc:
             raise CloudError("Não foi possível falar com o banco online. Ele pode estar pausado.") from exc
         if response.status_code == 429:
@@ -193,14 +204,18 @@ class Cloud:
         self._authenticate("refresh_token", {"refresh_token": self._refresh}, "Sua sessão expirou. Entre de novo.")
 
     def _table(self, method: str, name: str, *, headers: dict | None = None, **options):
-        if time.time() > self._expires - 60:
-            self._renew()
+        with self._lock:
+            if time.time() > self._expires - 60:
+                self._renew()
         for attempt in range(2):
+            token = self._access
             response = self._send(method, f"/rest/v1/{name}", headers={
-                "apikey": self.key, "Authorization": f"Bearer {self._access}", **(headers or {})}, **options)
+                "apikey": self.key, "Authorization": f"Bearer {token}", **(headers or {})}, **options)
             if response.status_code != 401 or attempt:
                 break
-            self._renew()
+            with self._lock:  # com leituras ao mesmo tempo, só a primeira renova a sessão
+                if self._access == token:
+                    self._renew()
         if not response.ok:
             raise CloudError(f"O banco recusou a operação (código {response.status_code}). Confira supabase/schema.sql.")
         return response

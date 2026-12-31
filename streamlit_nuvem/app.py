@@ -4,6 +4,8 @@ import hashlib
 import json
 import re
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote_plus
@@ -239,15 +241,21 @@ def today():
     return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
 
 
+TABLES = ("workouts", "checkins", "plans", "profile", "cardio", "videos", "privacy", "catalog")
+
+
 def load():
-    if "data" not in st.session_state:
+    """Lê do banco, ao mesmo tempo, só o que ainda não está na memória desta sessão."""
+    data = st.session_state.setdefault("data", {})
+    missing = [name for name in TABLES if name not in data]
+    if missing:
         store = st.session_state.store
-        st.session_state.data = {"workouts": store.workouts(), "checkins": store.checkins(), "plans": store.plans(),
-                                 "profile": store.profile(), "cardio": store.cardio(), "videos": store.videos(), "privacy": store.privacy(),
-                                 "catalog": store.catalog()}
-        data = st.session_state.data
+        with ThreadPoolExecutor(len(missing)) as pool:
+            data.update(zip(missing, pool.map(lambda name: getattr(store, name)(), missing), strict=True))
+        if len(missing) == len(TABLES):
+            st.session_state.loaded = time.monotonic()
         data["library"] = all_videos(data["videos"], data["catalog"], data["profile"])
-    return st.session_state.data
+    return data
 
 
 def ai_on():
@@ -257,9 +265,13 @@ def ai_on():
     return ia_settings()
 
 
-def done(message):
-    """Relê o banco e avisa que salvou."""
-    st.session_state.pop("data", None)
+def done(message, *changed):
+    """Avisa que salvou e relê o que mudou. Sem dizer o quê, ou depois de 10 minutos, relê tudo."""
+    if changed and time.monotonic() - st.session_state.get("loaded", 0) < 600:
+        for name in changed:
+            st.session_state.data.pop(name, None)
+    else:
+        st.session_state.pop("data", None)
     st.session_state.toast = message
     st.rerun()
 
@@ -634,7 +646,7 @@ def confirm_tell(checkin, day):
             feeling = understood["feeling"] or (checkin or {}).get("feeling") or 3
             st.session_state.store.save_checkin(
                 EMPTY_DAY | saved | understood | {"feeling": feeling, "sleep_hours": sleep, "date": day.isoformat()})
-        done("Anotado.")
+        done("Anotado.", "checkins", "cardio")
     if no:
         st.session_state.pop("understood")
         st.rerun()
@@ -674,7 +686,7 @@ def medical_reminder(data):
     st.error(health_alerts(data["profile"], data["checkins"])[0])
     if st.button("Um médico já me avaliou e me liberou"):
         st.session_state.store.record("medical_ok", conta.POLICY)
-        done("Anotado. Siga as orientações do seu médico.")
+        done("Anotado. Siga as orientações do seu médico.", "privacy")
 
 
 def copy_reminder(data):
@@ -689,7 +701,7 @@ def how_i_am(checkin, day):
     elif quick:
         saved = {key: value for key, value in (checkin or {}).items() if key in EMPTY_DAY}
         st.session_state.store.save_checkin(EMPTY_DAY | saved | {"date": day.isoformat(), "feeling": QUICK[quick]})
-        done("Anotado. O treino de hoje já foi ajustado.")
+        done("Anotado. O treino de hoje já foi ajustado.", "checkins")
     tell_form()
 
 
@@ -776,7 +788,7 @@ def video_card(data, exercise):
                     st.rerun()
                 if mine and saved and has_ready and st.button(f"Voltar ao do {CHANNEL}", key=f"back-{exercise}"):
                     st.session_state.store.delete_video(saved["name"])
-                    done("Pronto. Voltei para o vídeo recomendado.")
+                    done("Pronto. Voltei para o vídeo recomendado.", "videos")
             return
         st.markdown(f"🎬 **Escolha outro vídeo para {exercise}.** Ele fica salvo e já aparece na próxima vez." if found else
                     f"🎬 **Ainda não há vídeo para {exercise}.** Escolha um; ele fica salvo para a próxima vez.")
@@ -797,7 +809,7 @@ def video_card(data, exercise):
                 else:
                     st.session_state.store.save_video(row, old)
                     st.session_state.pop(other, None)
-                    done("Vídeo salvo para este exercício.")
+                    done("Vídeo salvo para este exercício.", "videos")
         if found and st.button("← Voltar ao vídeo de antes", key=f"keep-{exercise}"):
             st.session_state.pop(other, None)
             st.rerun()
@@ -943,7 +955,7 @@ def training(data, day):
             plan_day = chosen if chosen != "Avulso" else (current or {}).get("plan_day")
             st.session_state.store.save_workout(
                 row | {"date": day.isoformat(), "completed_at": now, "entries": [*entries, entry], "plan_day": plan_day})
-            done("Série salva.")
+            done("Série salva.", "workouts")
     with register:
         rest(data, current)
     show_entries(current, entries)
@@ -963,7 +975,7 @@ def show_entries(current, entries):
         else:
             keys = ("id", "date", "started_at", "completed_at", "plan_day")
             store.save_workout({key: current.get(key) for key in keys} | {"entries": entries[:-1]})
-        done("Última série apagada.")
+        done("Última série apagada.", "workouts")
 
 
 # ---------- bicicleta, esteira e outras ----------
@@ -980,7 +992,7 @@ def activities(data, day):
             st.text(f"{row['kind']} · {row['minutes']} min · {EFFORT[row['effort']].lower()}")
             if st.button("Apagar", key=f"cardio-{row['id']}"):
                 st.session_state.store.delete_cardio(row["id"])
-                done("Atividade apagada.")
+                done("Atividade apagada.", "cardio")
     liked = (data["profile"] or {}).get("cardio") or []
     with (st.expander("➕ Adicionar bicicleta, esteira ou outra atividade" if not rows else "➕ Adicionar outra atividade"),
           st.form(f"cardio-{len(rows)}")):
@@ -990,7 +1002,7 @@ def activities(data, day):
         effort = st.radio("Esforço", list(EFFORT), index=1, format_func=EFFORT.get, horizontal=True)
         if st.form_submit_button("Salvar atividade", type="primary", width="stretch"):
             save_activity(day, (kind or "").strip()[:40] or "Outra", int(minutes), effort)
-            done("Atividade salva.")
+            done("Atividade salva.", "cardio")
     if data["cardio"]:
         st.caption(cardio_week(data["cardio"], day))
 
@@ -1025,7 +1037,7 @@ def my_day(data, day):
                 "date": day.isoformat(), "feeling": feeling, "weight_kg": weight, "sleep_hours": sleep,
                 "pain": bool(areas or other or alert), "pain_areas": list(areas), "alert": alert,
                 "waist_cm": waist, "neck_cm": neck, "hip_cm": hip, "note": note.strip() or None})
-            done("Seu dia foi salvo.")
+            done("Seu dia foi salvo.", "checkins")
 
 
 def _number(row, key):
@@ -1160,7 +1172,7 @@ def video_page(data):
                         keep_video(data, name, muscle, link, row["name"])
                 if st.button("Apagar vídeo", width="stretch"):
                     st.session_state.store.delete_video(row["name"])
-                    done("Vídeo apagado da sua lista.")
+                    done("Vídeo apagado da sua lista.", "videos")
     st.caption("Vídeos do YouTube pertencem aos seus autores. O app não tem parceria com eles nem ganha com as visualizações.")
 
 
@@ -1171,7 +1183,7 @@ def keep_video(data, name, muscle, link, old=None):
         st.error(str(exc))
     else:
         st.session_state.store.save_video(row, old)
-        done("Vídeo salvo.")
+        done("Vídeo salvo.", "videos")
 
 
 def watch(data):
@@ -1206,7 +1218,7 @@ def plan_page(data, day):
             st.write(f"Muda só: {', '.join(growth['exercises'])}.")
             if st.button("Aplicar", type="primary", width="stretch"):
                 update_plan(plan, growth["items"])
-                done("Ficha atualizada. Os exercícios principais agora têm 3 séries.")
+                done("Ficha atualizada. Os exercícios principais agora têm 3 séries.", "plans")
     elif growth:
         st.caption(f"**{growth['title']}.** {growth['reason']}")
     with st.expander("Editar esta ficha"):
@@ -1222,7 +1234,7 @@ def plan_page(data, day):
                 st.error(str(exc))
             else:
                 update_plan(plan, items, name.strip())
-                done("Ficha salva.")
+                done("Ficha salva.", "plans")
     show_items(plan["items"])
 
     if profile:

@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.1.0-beta.34 — mais rápido
+
+- Salvar uma série fazia 10 idas ao banco, uma por vez; agora faz 3. Só o que mudou é lido de novo.
+- Ao entrar, as leituras acontecem ao mesmo tempo, e a conexão com o banco é reaproveitada.
+- Em medição com um banco simulado, salvar caiu de 1,8 s para 0,3 s, e entrar, de 2,3 s para 0,8 s.
+- Mudanças feitas em outro aparelho aparecem ao tocar em **Menu → Atualizar** ou no primeiro registro depois de 10 minutos.
+
 ## 5.1.0-beta.33 — visual novo para celular
 
 - Abas com ícone, em cinco partes iguais, sempre à vista ao rolar. Menos espaço perdido no alto da tela.
