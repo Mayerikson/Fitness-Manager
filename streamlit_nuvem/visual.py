@@ -42,6 +42,10 @@ background:var(--paper);opacity:.75;overflow:hidden}
 /* exercício em andamento */
 .move h3{font:700 2rem/1.05 "Barlow Condensed",sans-serif;margin:0;padding:0}
 .move p{margin:.3rem 0 0;font-size:1.05rem}
+/* desenhos: duas colunas iguais no celular */
+.st-key-gallery>div,.st-key-gallery-today>div{flex:1 1 8rem!important;width:auto!important;max-width:13rem}
+.st-key-gallery button p{font-size:.95rem;line-height:1.15}
+[data-testid="stImage"] img{border-radius:.7rem}
 .st-key-load{flex-wrap:nowrap!important}
 .st-key-load>div{flex:1 1 0;min-width:0;width:auto!important}
 .st-key-load>div:last-child{flex-grow:1.3}

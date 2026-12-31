@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.1.0-beta.37 — como se faz: desenho, postura e vídeo
+
+- **Você sabe fazer este exercício?** Na primeira vez, o desenho do começo e do fim do movimento já aparece. **Me ensina** mostra como ficar, o movimento, o que evitar e o vídeo. Quem já fez o exercício vê só o botão **Como se faz?**.
+- **Que exercício é esse?**, na aba **Exercícios** (antes, Vídeos): acha o exercício pelo desenho, por parte do corpo, para quem não sabe o nome.
+- Antes de começar, **Ver os exercícios de hoje em desenho**.
+- Postura escrita para os 48 exercícios; 45 têm desenho. Os textos ainda precisam da revisão de um profissional de educação física.
+- Desenhos do RepDB, com crédito na tela. A licença está em `streamlit_nuvem/static/exercicios/LEIA.txt`.
+- Não muda o banco.
+
 ## 5.1.0-beta.36 — prioridade e treino só do que você quer
 
 - **Prioridade:** ao receber a ficha, a pessoa escolhe até 3 partes para caprichar: peito, costas, ombros, braços, pernas e glúteos ou abdômen. O corpo todo continua na ficha.

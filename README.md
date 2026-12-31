@@ -2,7 +2,7 @@
 
 ### Seu treinamento, sua alimentação e sua evolução — organizados por dados.
 
-**Versão:** `5.1.0-beta.36`  
+**Versão:** `5.1.0-beta.37`  
 **Idioma principal:** português brasileiro  
 **Arquitetura:** local-first, model-portable  
 **Estágio:** beta pessoal, com CLI, app de treino offline, tela no PC e Telegram opcional
@@ -221,6 +221,8 @@ O Modo Academia já existe, em versão inicial. As telas Hoje e Evolução ainda
 ## Materiais de terceiros e licença
 
 Materiais privados do curso Leandro Twin não são distribuídos neste repositório. O catálogo privado de exercícios e os mapeamentos de vídeos devem permanecer fora do repositório público, salvo autorização expressa dos titulares.
+
+Desenhos dos exercícios: [Exercise data by RepDB (repdb.co)](https://repdb.co). Eles têm licença própria, descrita em `streamlit_nuvem/static/exercicios/LEIA.txt`; não os copie deste repositório.
 
 O projeto ainda não selecionou uma licença open source. Consulte `LICENSE-STATUS.md`. A visibilidade pública do GitHub não concede automaticamente direitos de reutilização.
 

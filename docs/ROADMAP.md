@@ -1,6 +1,6 @@
 # Roadmap do Anilha
 
-Atualizado em 31/12/2026, na versão 5.1.0-beta.36. Anilha é o nome do aplicativo; Fitness Manager é o nome do projeto.
+Atualizado em 31/12/2026, na versão 5.1.0-beta.37. Anilha é o nome do aplicativo; Fitness Manager é o nome do projeto.
 
 **Onde estamos:** o aplicativo está pronto para uso pessoal. Estamos na **fase 1**, a de usar de verdade.
 
@@ -22,7 +22,8 @@ Atualizado em 31/12/2026, na versão 5.1.0-beta.36. Anilha é o nome do aplicati
 - Entrevista curta, com botões, por texto ou por voz. Regras fixas montam a ficha e explicam o motivo.
 - Prioridade por parte do corpo e "Só quero…", para treinar só algumas partes no dia.
 - Fichas e técnicas explicadas: corpo inteiro, ABC, superior e inferior, pernas e glúteos, GVT, 5×5, ABCDE, drop-set e outras.
-- Vídeo oferecido em cada exercício, com troca fácil. Cronômetro de descanso com alarme.
+- "Como se faz?" em cada exercício: desenho, postura, o que evitar e vídeo. Busca do exercício pelo desenho.
+- Vídeo com troca fácil. Cronômetro de descanso com alarme.
 - Ajuste por sono, cansaço e dor. Sugestão de mais carga e mais séries, sempre com o motivo.
 
 **Acompanhamento**
@@ -44,7 +45,7 @@ O detalhe de cada versão está em [CHANGELOG.md](../CHANGELOG.md).
 
 - [ ] Fazer 10 treinos reais no celular e anotar o que irrita.
 - [ ] Testar o alarme com fone e música tocando.
-- [ ] Conferir se os vídeos combinam com os exercícios.
+- [ ] Conferir se os vídeos e os desenhos combinam com os exercícios.
 - [ ] Criar uma chave gratuita do Gemini seguindo o passo a passo do aplicativo.
 - [ ] Refazer a entrevista por voz e conferir se peso e altura vêm certos.
 - [ ] Ligar a segunda etapa e baixar a primeira cópia dos dados.
@@ -57,7 +58,7 @@ Nesta fase, só corrigimos o que atrapalhar o treino.
 **Obrigatório**
 - [ ] Consultar o nome Anilha no INPI, nas lojas e em registro.br.
 - [ ] Advogado revisar termos, política e envio de dados para fora do Brasil. A lista está em [LGPD.md](LGPD.md).
-- [ ] Profissional de educação física revisar as regras de treino.
+- [ ] Profissional de educação física revisar as regras de treino, os textos de postura e os desenhos.
 - [ ] Autorização por escrito do Leandro Twin para a lista de vídeos, ou vídeos próprios.
 - [ ] Cópia automática do banco, que depende do plano pago do Supabase.
 - [ ] Chave da IA paga, com limite de gasto, ou reservar a chave do dono e cada pessoa usar a sua.
