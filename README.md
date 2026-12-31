@@ -2,10 +2,12 @@
 
 ### Seu treinamento, sua alimentação e sua evolução — organizados por dados.
 
-**Versão:** `5.1.0-beta.34`  
+**Versão:** `5.1.0-beta.35`  
 **Idioma principal:** português brasileiro  
 **Arquitetura:** local-first, model-portable  
 **Estágio:** beta pessoal, com CLI, app de treino offline, tela no PC e Telegram opcional
+
+O aplicativo para o público se chama **Anilha**; Fitness Manager continua sendo o nome do projeto e do repositório.
 
 O Fitness Manager é um sistema pessoal para registrar e acompanhar musculação, alimentação, medidas corporais, recuperação e corrida de rua. Os registros e cálculos básicos funcionam localmente, sem exigir conexão com uma LLM ou API paga.
 

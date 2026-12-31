@@ -35,6 +35,7 @@ GROUPS = {
     "Pernas (joelho)": ["Agachamento livre", "Leg press", "Agachamento no hack", "Agachamento com halter"],
     "Quadríceps": ["Cadeira extensora", "Avanço com halteres"],
     "Posterior e glúteo": ["Levantamento terra romeno", "Elevação pélvica", "Stiff com halteres"],
+    "Glúteos (lateral)": ["Cadeira abdutora", "Abdução na polia"],
     "Posterior": ["Cadeira flexora", "Mesa flexora"],
     "Panturrilha": ["Panturrilha em pé", "Panturrilha no leg press", "Panturrilha sentado"],
     "Abdômen": ["Abdominal na polia", "Abdominal no solo", "Abdominal máquina"],
@@ -67,7 +68,7 @@ PAIN_AREAS = {
     "Cotovelo ou punho": {"Peito", "Peito inclinado", "Costas (remada)", "Costas (puxada)", "Ombros", "Bíceps", "Tríceps",
                           "Peitoral", "Dorsais", "Deltóides", "Antebraço"},
     "Lombar": {"Costas (remada)", "Pernas (joelho)", "Posterior e glúteo", "Abdômen", "Dorsais", "Coxas", "Glúteos", "Abdômen e core"},
-    "Quadril": {"Pernas (joelho)", "Quadríceps", "Posterior e glúteo", "Coxas", "Glúteos"},
+    "Quadril": {"Glúteos (lateral)", "Pernas (joelho)", "Quadríceps", "Posterior e glúteo", "Coxas", "Glúteos"},
     "Joelho": {"Pernas (joelho)", "Quadríceps", "Posterior", "Coxas"},
     "Tornozelo ou pé": {"Pernas (joelho)", "Quadríceps", "Panturrilha", "Panturrilhas", "Coxas"},
     "Pescoço": {"Ombros", "Ombros (lateral)", "Costas (puxada)", "Abdômen", "Deltóides", "Trapézio", "Abdômen e core"},
@@ -130,7 +131,16 @@ ADVANCED = {
         D=[("Desenvolvimento com halteres", 4, "8-12"), ("Elevação lateral com halteres", 4, "10-15"), ("Abdominal na polia", 3, "10-15")],
         E=[("Rosca direta", 3, "8-12"), ("Rosca martelo", 3, "10-12"), ("Tríceps na polia", 3, "8-12"), ("Tríceps francês", 3, "10-12")]),
 }
-ALL_TEMPLATES = TEMPLATES | ADVANCED
+FOCUS = {
+    "Pernas e glúteos · 3 dias": _plan(
+        A=[("Elevação pélvica", 3, "8-12"), ("Agachamento livre", 3, "8-12"), ("Cadeira flexora", 3, "10-15"),
+           ("Cadeira abdutora", 2, "12-15"), ("Abdominal no solo", 2, "10-15")],
+        B=[("Puxada na frente", 3, "8-12"), ("Supino reto com halteres", 3, "8-12"), ("Remada baixa", 3, "8-12"),
+           ("Elevação lateral com halteres", 2, "10-15"), ("Tríceps na polia", 2, "10-15")],
+        C=[("Levantamento terra romeno", 3, "8-12"), ("Leg press", 3, "8-12"), ("Avanço com halteres", 2, "10-12"),
+           ("Abdução na polia", 2, "12-15"), ("Panturrilha em pé", 3, "10-15")]),
+}
+ALL_TEMPLATES = TEMPLATES | FOCUS | ADVANCED
 
 # O que é cada ficha, para quem serve e o que procurar no canal recomendado.
 METHODS = {
@@ -146,6 +156,9 @@ METHODS = {
     "Superior e inferior · 4 dias": {
         "what": "Dois dias para a parte de cima e dois para as pernas. Cada músculo treina duas vezes por semana, com descanso no meio.",
         "who": "Quem consegue ir 4 vezes por semana, com ou sem muita experiência.", "search": "treino upper lower"},
+    "Pernas e glúteos · 3 dias": {
+        "what": "Dois treinos para pernas e glúteos e um para a parte de cima. O foco é embaixo, mas costas, peito e braços não ficam esquecidos.",
+        "who": "Quem quer dar prioridade a pernas e glúteos, homem ou mulher, com qualquer experiência.", "search": "treino de glúteo"},
     "Treino alemão de volume (GVT) · 3 dias": {
         "what": "O famoso 10×10: 10 séries de 10 repetições no exercício principal, sempre com o mesmo peso, e 60 a 90 segundos de descanso. "
                 "Use um peso leve, cerca de 60% do seu máximo, com o qual você faria umas 20 repetições. Parece fácil no começo e fica muito "
@@ -187,7 +200,7 @@ def method_warning(name: str, profile: dict | None, checkins: list[dict], today:
 
 SIMPLE = {"Peito": "peito", "Peito inclinado": "peito", "Peito (abertura)": "peito", "Costas (remada)": "costas", "Costas (puxada)": "costas",
           "Ombros": "ombros", "Ombros (lateral)": "ombros", "Bíceps": "bíceps", "Tríceps": "tríceps", "Pernas (joelho)": "pernas",
-          "Quadríceps": "pernas", "Posterior e glúteo": "posterior e glúteos", "Posterior": "posterior e glúteos", "Panturrilha": "panturrilha",
+          "Quadríceps": "pernas", "Posterior e glúteo": "posterior e glúteos", "Posterior": "posterior e glúteos", "Glúteos (lateral)": "glúteos", "Panturrilha": "panturrilha",
           "Abdômen": "abdômen"}
 
 
@@ -211,7 +224,7 @@ CARDIO = ["Bicicleta", "Esteira", "Caminhada", "Corrida", "Elíptico", "Escada",
 EFFORT = {"light": "Leve", "moderate": "Moderado", "hard": "Forte"}
 
 
-def personalize(profile: dict) -> tuple[str, list[dict], list[str]]:
+def personalize(profile: dict, legs: bool = False) -> tuple[str, list[dict], list[str]]:
     """Escolhe e ajusta um modelo ao perfil. Devolve nome, ficha e o motivo de cada decisão."""
     full, split, halves = TEMPLATES
     wanted, beginner = profile["days_per_week"], profile["experience"] != "regular"
@@ -219,9 +232,13 @@ def personalize(profile: dict) -> tuple[str, list[dict], list[str]]:
     reasons = [{full: f"Com {wanted} dias por semana, treinar o corpo inteiro repete cada músculo mais vezes.",
                 halves: "Dividir em superior e inferior encaixa bem em 4 dias e deixa cada músculo descansar.",
                 split: f"Com {wanted} dias e experiência, dá para separar por grupos e repetir a sequência."}[name]]
+    if legs:
+        name = next(iter(FOCUS))
+        reasons = ["Dois treinos para pernas e glúteos e um para a parte de cima, para o corpo não ficar desequilibrado. "
+                   "Indo mais de 3 vezes, repita a sequência."]
     if beginner and wanted > 4:
         reasons.append("Comece com 4 dias. Aumente quando estiver se recuperando bem.")
-    items = [dict(item) for item in TEMPLATES[name]]
+    items = [dict(item) for item in (FOCUS if legs else TEMPLATES)[name]]
     if beginner:
         for item in items:
             item["sets"] = min(item["sets"], 2)

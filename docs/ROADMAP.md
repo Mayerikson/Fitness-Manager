@@ -1,6 +1,6 @@
 # Roadmap
 
-Atualizado na 5.1.0-beta.34, em 30/12/2026. O histórico do que já saiu está em `CHANGELOG.md`.
+Atualizado na 5.1.0-beta.35, em 30/12/2026. O histórico do que já saiu está em `CHANGELOG.md`.
 
 Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o treino, depois o resto. Não construir para muitos usuários antes de o app ser útil para um.
 
@@ -21,6 +21,7 @@ Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o t
 - Treino guiado, com vídeo oferecido por exercício, fichas e técnicas explicadas e cronômetro com alarme.
 - Modo inteligente com chave própria, perguntas e respostas e mensagens de incentivo.
 - Visual novo para celular e atalho para música.
+- Nome Anilha, entrevista curta e foco em pernas e glúteos.
 - Inventário dos dados e plano de resposta a vazamento em `docs/LGPD.md`.
 
 ## Agora: uso real (3 a 4 semanas)
@@ -43,7 +44,8 @@ Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o t
 
 ## Mais adiante: produto
 
-- [ ] Teste gratuito com 10 pessoas; medir quantas continuam depois de 1 mês.
+- [ ] Consultar o nome Anilha no INPI, nas lojas de aplicativos e como endereço de internet, antes de divulgar.
+- [ ] Teste gratuito com 10 pessoas, 5 mulheres e 5 homens, de preferência quem parou de treinar; medir quantas continuam depois de 1 mês.
 - [ ] Só se 5 ou mais continuarem: testar preço e avaliar um app nativo para iPhone e Android.
 - [ ] Lembretes fora do app (e-mail ou notificação), com autorização e opção de desligar.
 - [ ] Missões semanais opcionais, sem punir quem falta.

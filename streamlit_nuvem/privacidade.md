@@ -1,6 +1,6 @@
 **Versão 2, de 30/12/2026**
 
-**Quem cuida dos dados.** Mayerikson, responsável pelo projeto Fitness Manager. {contact}
+**Quem cuida dos dados.** Mayerikson, responsável pelo Anilha, antes chamado Fitness Manager. {contact}
 
 **O que é guardado**
 - Conta: e-mail e senha. A senha fica cifrada no serviço de login; o app não a guarda.

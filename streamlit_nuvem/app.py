@@ -1,4 +1,4 @@
-"""Fitness Manager online: registrar o treino, o dia e a ficha, e ver a evolução em um lugar só."""
+"""Anilha (projeto Fitness Manager), online: registrar o treino, o dia e a ficha, e ver a evolução em um lugar só."""
 
 import hashlib
 import json
@@ -189,7 +189,8 @@ def leave(message=None):
 
 
 def login():
-    st.title("Fitness Manager")
+    st.title(ajuda.APP)
+    st.write("O treino pronto para quem está voltando ou começando.")
     if "waiting_code" in st.session_state:
         conta.code_screen(st.session_state.waiting_code, lambda: enter(st.session_state.waiting_code, st.session_state.remember), leave)
         return
@@ -337,45 +338,46 @@ def new_recording():
 MEASURES = ("weight_kg", "waist_cm", "neck_cm", "hip_cm")
 
 
-def profile_form(saved, label):
-    """Perguntas da entrevista. Devolve o perfil, com as medidas, quando a pessoa envia."""
+def profile_form(saved, label, open_more=False):
+    """Quatro perguntas bastam para montar a ficha; o resto é opcional. Devolve o perfil, com as medidas, quando a pessoa envia."""
     year = today().year
     age = saved.get("age") or (year - saved["birth_year"] if saved.get("birth_year") else None)
     with st.form("profile"):
-        st.markdown("**Seu objetivo**")
-        goal = st.selectbox("O que você quer primeiro?", list(GOALS), format_func=GOALS.get,
-                            index=list(GOALS).index(saved.get("goal", "hypertrophy")))
+        goal = st.selectbox("O que você quer primeiro?", list(GOALS), format_func=GOALS.get, placeholder="Escolha um objetivo",
+                            index=list(GOALS).index(saved["goal"]) if saved.get("goal") in GOALS else None)
         experience = st.radio("Como está seu treino hoje?", list(EXPERIENCE), format_func=EXPERIENCE.get,
-                              index=list(EXPERIENCE).index(saved.get("experience", "new")))
-        months = st.number_input("Se parou, há quantos meses?", 0, 600, saved.get("months_off") or 0)
-        left, right = st.columns(2)
-        week = left.number_input("Dias por semana", 2, 6, saved.get("days_per_week", 3))
-        minutes = right.number_input("Minutos por treino", 20, 180, saved.get("minutes", 60), 5)
-
-        st.markdown("**Seu corpo**")
-        st.caption("Opcional, mas ajuda: com isso eu mostro sua evolução e explico quanta energia seu corpo gasta.")
-        age = st.number_input("Idade", 18, 100, age, placeholder="Opcional")
-        sex = st.selectbox("Sexo", [None, "male", "female"], index=[None, "male", "female"].index(saved.get("sex")),
-                              format_func={None: "Prefiro não informar", "male": "Masculino", "female": "Feminino"}.get)
-        weight = st.number_input("Peso (kg)", 20.0, 400.0, _number(saved, "weight_kg"), 0.1, placeholder="Opcional")
-        height = st.number_input("Altura (cm)", 100.0, 250.0, _number(saved, "height_cm"), 1.0, placeholder="Exemplo: 175")
-        waist = st.number_input("Cintura (cm)", 40.0, 250.0, _number(saved, "waist_cm"), 0.5, placeholder="Opcional",
-                                  help="Na altura do umbigo, sem apertar a fita nem prender a barriga.")
-        neck = st.number_input("Pescoço (cm)", 20.0, 80.0, _number(saved, "neck_cm"), 0.5, placeholder="Opcional",
-                                  help="Logo abaixo do pomo de adão.")
-        hip = st.number_input("Quadril (cm), para mulheres", 50.0, 250.0, _number(saved, "hip_cm"), 0.5, placeholder="Opcional",
-                                help="Na parte mais larga. Usado só na estimativa de gordura.")
-
+                              index=list(EXPERIENCE).index(saved["experience"]) if saved.get("experience") in EXPERIENCE else None)
+        week = st.segmented_control("Quantos dias por semana você consegue ir?", [2, 3, 4, 5, 6], default=saved.get("days_per_week", 3),
+                                    required=True, width="stretch")
         st.markdown("**Sua saúde**")
         limitation = st.checkbox("Tenho problema no coração, pressão alta, lesão, outra doença ou restrição médica, ou estou grávida",
                                  value=bool(saved.get("limitation")))
         areas = st.pills("Alguma parte dói ou já foi machucada?", list(PAIN_AREAS), selection_mode="multi",
                          default=[a for a in saved.get("pain_areas") or [] if a in PAIN_AREAS])
-        diet = st.radio("Como está sua alimentação?", list(DIET), format_func=DIET.get, horizontal=True,
-                        index=list(DIET).index(saved["diet"]) if saved.get("diet") in DIET else None)
-        cardio = st.pills("Gosta de alguma destas?", CARDIO, selection_mode="multi",
-                          default=[c for c in saved.get("cardio") or [] if c in CARDIO])
+
+        with st.expander("Quer contar mais? Opcional, dá para fazer depois", expanded=open_more):
+            minutes = st.number_input("Minutos por treino", 20, 180, saved.get("minutes", 60), 5)
+            months = st.number_input("Se parou, há quantos meses?", 0, 600, saved.get("months_off") or 0)
+            diet = st.radio("Como está sua alimentação?", list(DIET), format_func=DIET.get, horizontal=True,
+                            index=list(DIET).index(saved["diet"]) if saved.get("diet") in DIET else None)
+            cardio = st.pills("Gosta de alguma destas?", CARDIO, selection_mode="multi",
+                              default=[c for c in saved.get("cardio") or [] if c in CARDIO])
+            st.caption("Com as medidas, eu mostro sua evolução e explico quanta energia seu corpo gasta.")
+            age = st.number_input("Idade", 18, 100, age, placeholder="Opcional")
+            sex = st.selectbox("Sexo", [None, "female", "male"], index=[None, "female", "male"].index(saved.get("sex")),
+                               format_func={None: "Prefiro não informar", "male": "Masculino", "female": "Feminino"}.get)
+            weight = st.number_input("Peso (kg)", 20.0, 400.0, _number(saved, "weight_kg"), 0.1, placeholder="Opcional")
+            height = st.number_input("Altura (cm)", 100.0, 250.0, _number(saved, "height_cm"), 1.0, placeholder="Exemplo: 175")
+            waist = st.number_input("Cintura (cm)", 40.0, 250.0, _number(saved, "waist_cm"), 0.5, placeholder="Opcional",
+                                    help="Na altura do umbigo, sem apertar a fita nem prender a barriga.")
+            neck = st.number_input("Pescoço (cm)", 20.0, 80.0, _number(saved, "neck_cm"), 0.5, placeholder="Opcional",
+                                   help="Na parte mais fina, com a fita reta.")
+            hip = st.number_input("Quadril (cm), para mulheres", 50.0, 250.0, _number(saved, "hip_cm"), 0.5, placeholder="Opcional",
+                                  help="Na parte mais larga. Usado só na estimativa de gordura.")
         if st.form_submit_button(label, type="primary", width="stretch"):
+            if not goal or not experience:
+                st.error("Falta escolher o objetivo e como está seu treino hoje.")
+                return None
             return {"experience": experience, "goal": goal, "days_per_week": int(week), "minutes": int(minutes),
                     "height_cm": height, "sex": sex, "limitation": limitation, "pain_areas": list(areas), "cardio": list(cardio),
                     "months_off": 0 if experience == "regular" else int(months), "birth_year": year - int(age) if age else None, "diet": diet,
@@ -446,7 +448,8 @@ def interview(profile, label, checkins=()):
         st.success("Entendi e já preenchi. Confira e corrija o que estiver errado."
                    + (f" **Você não me disse:** {'; '.join(missing)}." if missing else ""))
     known = {name: latest(checkins, name) for name in MEASURES}
-    result = profile_form((profile or {}) | known | {key: value for key, value in heard.items() if value not in (None, [], False)}, label)
+    result = profile_form((profile or {}) | known | {key: value for key, value in heard.items() if value not in (None, [], False)}, label,
+                          open_more=bool(heard))  # o que a IA preencheu precisa estar à vista para conferir
     if result:
         st.session_state.pop("interview", None)
         st.session_state.pop("draft_story", None)
@@ -504,7 +507,8 @@ def begin(data, name, items, plan_id=None):
 
 def proposal(data, button, day):
     profile = data["profile"]
-    name, items, reasons = personalize(profile)
+    focus_on = st.segmented_control("Onde você quer mais foco?", ["Corpo todo", "Pernas e glúteos"], default="Corpo todo", required=True, key="focus")
+    name, items, reasons = personalize(profile, legs=focus_on == "Pernas e glúteos")
     st.markdown(f"**Ficha sugerida para você: {name}**")
     for reason in reasons:
         st.markdown(f"- {reason}")
@@ -591,7 +595,7 @@ def how_to_use():
 def welcome(data, day):
     st.subheader("Vamos montar seu treino")
     if not data["profile"]:
-        st.write("Primeiro, uma conversa rápida. Com ela eu monto sua ficha e digo como treinar melhor.")
+        st.write("São quatro perguntas. Com elas eu monto sua ficha e digo como treinar melhor.")
         answers = interview(None, "Montar meu treino")
         if answers:
             save_answers(answers, data, day)
@@ -1311,7 +1315,7 @@ def show_method(name):
 
 # ---------- página ----------
 
-st.set_page_config(page_title="Fitness Manager", page_icon=str(ICON) if ICON.exists() else None, layout="centered")
+st.set_page_config(page_title=ajuda.APP, page_icon=str(ICON) if ICON.exists() else None, layout="centered")
 st.html(visual.CSS)
 if "store" not in st.session_state:
     login()
@@ -1342,7 +1346,7 @@ with st.container(horizontal=True, vertical_alignment="center", key="topbar"):
         st.button("Modo inteligente", width="stretch", on_click=open_page, args=("inteligente",))
         st.button("Conta e privacidade", width="stretch", on_click=open_page, args=("conta",))
         exit_app = st.button("Sair", width="stretch")
-    st.markdown("Fitness Manager")
+    st.markdown(ajuda.APP)
 if update:
     st.session_state.pop("data", None)
 if exit_app:

@@ -9,6 +9,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 
 import requests
+from ajuda import APP
 
 PAGE = 500
 
@@ -148,7 +149,7 @@ class Cloud:
             if old.get("status") != "verified":
                 self._auth("DELETE", f"factors/{old['id']}")
         response = self._auth("POST", "factors", json={"factor_type": "totp", "friendly_name": f"Autenticador {int(time.time())}",
-                                                       "issuer": "Fitness Manager"})
+                                                       "issuer": APP})
         if not response.ok:
             raise CloudError("Não foi possível ligar a segunda etapa. Confira se ela está permitida no Supabase.")
         data = response.json()
@@ -403,7 +404,7 @@ def read_backup(raw: bytes) -> dict[str, list[dict]]:
         for row in tables["cardio"]:
             row["effort"] = row["effort"] or "moderate"
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
-        raise CloudError("Este arquivo não é uma cópia completa do Fitness Manager.") from exc
+        raise CloudError(f"Este arquivo não é uma cópia completa do {APP}.") from exc
     return tables
 
 

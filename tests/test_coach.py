@@ -62,6 +62,16 @@ class CoachTests(unittest.TestCase):
         self.assertEqual(c.focus(c.TEMPLATES["ABC por grupos · 3 a 6 dias"], "A"), "peito, ombros e tríceps")
         self.assertEqual(c.focus([{"day": "A", "exercise": "Meu exercício"}], "A"), "")
 
+    def test_legs_and_glutes_plan_follows_the_same_rules(self):
+        c = self.coach
+        name, items, reasons = c.personalize(self.profile(experience="new", pain_areas=["Joelho"]), legs=True)
+        self.assertIn("glúteos", name)
+        self.assertEqual(max(i["sets"] for i in items), 2)
+        self.assertFalse([i for i in items if c.hurts(i["exercise"], {"pain_areas": ["Joelho"]})])
+        self.assertIn("parte de cima", reasons[0])
+        lower = [i for i in c.FOCUS[name] if c.SIMPLE[c.group_of(i["exercise"])] in ("pernas", "posterior e glúteos", "glúteos", "panturrilha")]
+        self.assertGreater(len(lower), len(c.FOCUS[name]) / 2)
+
     def test_advanced_plans_warn_beginners_and_stop_with_pain(self):
         c, gvt = self.coach, "Treino alemão de volume (GVT) · 3 dias"
         self.assertEqual(max(i["sets"] for i in c.ALL_TEMPLATES[gvt]), 10)

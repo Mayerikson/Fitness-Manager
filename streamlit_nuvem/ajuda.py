@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from datetime import date
 
+APP = "Anilha"  # nome mostrado às pessoas; os endereços e os nomes internos continuam os antigos
+
 KEY_PAGE = "https://aistudio.google.com/apikey"
 
 # Só entra número conferido na fonte. São associações: ajudam a motivar, não prometem resultado.
