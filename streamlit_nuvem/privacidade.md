@@ -1,4 +1,4 @@
-**Versão 2, de 30/12/2026**
+**Versão 3, de 31/12/2026**
 
 **Quem cuida dos dados.** Mayerikson, responsável pelo Anilha, antes chamado Fitness Manager. {contact}
 

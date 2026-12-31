@@ -105,7 +105,8 @@ Guarde por **no mínimo 5 anos** o registro de todo incidente, comunicado ou nã
 - [ ] **Registro das operações** (art. 37): se a seção 2 basta.
 - [ ] **Prazos de guarda:** a conta excluída apaga também a prova do consentimento. Decidir se algo deve ser mantido e por quanto tempo.
 - [ ] **Contas paradas:** hoje os dados ficam até a pessoa excluir. Definir um prazo.
-- [ ] **Saúde e responsabilidade:** alcance do aviso de que o app não substitui profissional, e regras da profissão de educação física.
+- [ ] **Saúde e responsabilidade:** o aceite informa, mas não elimina a responsabilidade. O CDC (Lei nº 8.078/1990) responsabiliza o serviço por informação insuficiente sobre riscos (art. 14), manda informar o risco de forma ostensiva (art. 9º) e anula cláusula que afaste essa responsabilidade (arts. 25 e 51, I). Rever o texto dos termos com isso em mente.
+- [ ] **Profissão de educação física:** a Lei nº 9.696/1998 reserva a atividade a quem tem registro no CREF. Como o app monta uma ficha, avaliar se é preciso um responsável técnico e se a empresa precisa de registro.
 - [ ] **Vídeos de terceiros:** a lista com links do Leandro Twin aparece para todas as contas. Pedir autorização por escrito, sobretudo antes de cobrar.
 - [ ] **Termos e avisos de saúde** (`streamlit_nuvem/termos.md`): ajudam a informar a pessoa, mas não afastam sozinhos a responsabilidade.
 - [ ] **Alimentação:** se a estimativa de energia e as orientações gerais ficam fora do que é privativo do nutricionista (Lei nº 8.234/1991).

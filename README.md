@@ -2,7 +2,7 @@
 
 ### Seu treinamento, sua alimentação e sua evolução — organizados por dados.
 
-**Versão:** `5.1.0-beta.37`  
+**Versão:** `5.1.0-beta.38`  
 **Idioma principal:** português brasileiro  
 **Arquitetura:** local-first, model-portable  
 **Estágio:** beta pessoal, com CLI, app de treino offline, tela no PC e Telegram opcional

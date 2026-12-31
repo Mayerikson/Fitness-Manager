@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.1.0-beta.38 — quem pode te ajudar
+
+- **Quem pode te ajudar**, na aba Evolução: indica médico, fisioterapeuta, nutricionista ou profissional de educação física e diz o motivo, tirado dos registros da pessoa. Avisa sobre dor que volta, peso caindo rápido, cansaço ou sono ruim por semanas, cintura subindo e exercícios parados.
+- Gráfico de **dias com dor** e **resumo para levar na consulta**.
+- **Quando parar e quem procurar**, antes de cada treino e em Como usar.
+- **Treino pausado depois de um sinal grave.** Antes, a dor no peito marcada em um dia não impedia o treino do dia seguinte. Agora o treino volta quando a pessoa diz que um médico a avaliou, ou que marcou sem querer.
+- **Aceite mais claro:** os avisos de saúde aparecem abertos, antes da confirmação. Termos e política na versão 3; todos aceitam de novo, inclusive a autorização da IA.
+- Os limites dos avisos são gerais e ainda precisam da revisão de um profissional de saúde.
+- Não muda o banco.
+
 ## 5.1.0-beta.37 — como se faz: desenho, postura e vídeo
 
 - **Você sabe fazer este exercício?** Na primeira vez, o desenho do começo e do fim do movimento já aparece. **Me ensina** mostra como ficar, o movimento, o que evitar e o vídeo. Quem já fez o exercício vê só o botão **Como se faz?**.

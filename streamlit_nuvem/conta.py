@@ -8,8 +8,9 @@ from pathlib import Path
 import streamlit as st
 from ajuda import APP
 from cloud import CloudError, WrongCode, backup, read_backup
+from especialistas import ROLE
 
-POLICY = "2"  # aumente quando a política mudar; o app pede a autorização de novo
+POLICY = "3"  # aumente quando a política mudar; o app pede a autorização de novo
 
 
 def policy_text() -> str:
@@ -57,11 +58,17 @@ def consent(store, reload, leave) -> None:
         st.markdown(policy_text())
     with st.expander("Ler os termos e avisos de saúde"):
         st.markdown(terms_text())
+    st.markdown("#### Avisos de saúde, leia antes de aceitar")
+    st.warning(ROLE)
+    st.markdown("- **Tem doença, lesão, está grávida ou fez cirurgia?** Fale com um médico antes de treinar.\n"
+                "- **Dor no peito, falta de ar, tontura forte ou desmaio?** Pare e ligue 192 (SAMU).\n"
+                "- **As sugestões podem não servir para você.** Elas usam regras gerais e só o que você informa.\n"
+                "- **Todo exercício tem risco de lesão.** Comece leve e peça para um profissional olhar sua postura.")
     with st.form("consent"):
         adult = st.checkbox("Tenho 18 anos ou mais e li a política de privacidade.")
         health = st.checkbox("Autorizo guardar meus dados de treino e de **saúde** para montar e ajustar meu treino, em servidores fora do Brasil.")
-        terms = st.checkbox("Entendo que o app dá **sugestões gerais** e não substitui médico, profissional de educação física nem nutricionista. "
-                            "Se eu tiver alguma doença ou sentir algo diferente, vou parar e procurar um médico.")
+        terms = st.checkbox("Li os **avisos de saúde** e entendi que o app dá sugestões gerais e **não substitui** médico, nutricionista "
+                            "nem profissional de educação física.")
         ai = st.checkbox("Opcional: autorizo enviar ao **Google Gemini** o que eu falar ou escrever para a IA, inclusive sobre saúde.")
         st.caption("Sem a IA, tudo funciona pelos botões. Você pode mudar isso ou apagar tudo quando quiser, em Menu → Conta e privacidade.")
         send = st.form_submit_button("Autorizar e continuar", type="primary", width="stretch")
