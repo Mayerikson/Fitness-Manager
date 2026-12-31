@@ -158,6 +158,45 @@ class CloudPanelTests(unittest.TestCase):
         self.assertFalse(empty.exception)
         self.assertTrue([m for m in empty.markdown if m.value.startswith("**Nesta semana: 0 de 3")])
 
+    def test_person_adds_fixes_and_deletes_a_video(self):
+        store = self.cloud.Demo(date.today())
+        store._videos = []
+        app = self.open_app(store)
+
+        def field(items, label):
+            return next(i for i in items if i.label == label)
+
+        def press(label):
+            field(app.button, label).click().run()
+            self.assertFalse(app.exception)
+
+        field(app.text_input, "Nome do vídeo").input("Leg press")
+        field(app.selectbox, "Grupo do vídeo").select("Quadríceps")
+        field(app.text_input, "Link do YouTube").input("https://vimeo.com/1")
+        press("Adicionar vídeo")
+        self.assertIn("YouTube", app.error[0].value)
+        self.assertEqual(store.videos(), [])
+        field(app.text_input, "Link do YouTube").input("https://www.youtube.com/watch?v=abc_DEF-123")
+        press("Adicionar vídeo")
+        self.assertEqual(store.videos(), [{"name": "Leg press", "muscle": "Quadríceps", "url": "https://youtu.be/abc_DEF-123"}])
+        self.assertFalse(app.get("video"))  # nada carrega antes de a pessoa pedir
+        field(app.selectbox, "Qual vídeo?").select_index(0).run()
+        self.assertFalse(app.get("video"))
+        field(app.text_input, "Nome").input("Leg press 45")
+        press("Salvar correção")
+        self.assertEqual([v["name"] for v in store.videos()], ["Leg press 45"])
+        field(app.selectbox, "Qual vídeo?").select_index(0).run()
+        press("Apagar vídeo")
+        self.assertEqual(store.videos(), [])
+
+    def test_renaming_a_video_saves_the_new_one_before_deleting_the_old(self):
+        store, calls = self.cloud.Cloud.__new__(self.cloud.Cloud), []
+        store._table = lambda method, name, **options: calls.append((method, options["params"]))
+        store.save_video({"name": "Leg press", "muscle": "Pernas", "url": "https://youtu.be/abc_DEF-123"}, "Leg")
+        self.assertEqual(calls, [("POST", {"on_conflict": "user_id,name"}), ("DELETE", {"name": "eq.Leg"})])
+        store.save_video({"name": "Leg press"}, "Leg press")
+        self.assertEqual(len(calls), 3)
+
     def test_applying_more_sets_keeps_the_start_of_the_plan(self):
         from datetime import datetime
         from zoneinfo import ZoneInfo

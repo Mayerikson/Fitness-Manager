@@ -239,6 +239,27 @@ class CoachTests(unittest.TestCase):
         self.assertEqual(pick(["Joelho"]), "Superior 2")
         self.assertEqual(pick(["Ombro"]), "Inferior 1")
 
+    def test_youtube_links_become_the_short_form(self):
+        good = "https://youtu.be/abc_DEF-123"
+        for link in ("https://www.youtube.com/watch?v=abc_DEF-123", "https://www.youtube.com/watch?app=desktop&v=abc_DEF-123&t=42s",
+                     "https://youtu.be/abc_DEF-123?si=xyz", "  m.youtube.com/watch?v=abc_DEF-123 ", "http://youtube.com/shorts/abc_DEF-123?feature=share",
+                     "https://www.youtube.com/embed/abc_DEF-123", "https://www.youtube.com/live/abc_DEF-123", "https://music.youtube.com/watch?v=abc_DEF-123"):
+            self.assertEqual(self.coach.youtube(link), good, link)
+        for link in ("", "abc_DEF-123", "https://vimeo.com/12345678901", "https://youtube.com.golpe.net/watch?v=abc_DEF-123",
+                     "https://golpe.net/youtu.be/abc_DEF-123", "https://www.youtube.com/@canal", "https://www.youtube.com/watch?v=curto",
+                     "https://youtu.be/abc_DEF-123xx", "https://www.youtube.com/playlist?list=PLabc", "javascript:alert(1)//youtu.be/abc_DEF-123",
+                     "https://youtu.be@golpe.net/abc_DEF-123", "https://[youtu.be/abc_DEF-123"):
+            with self.assertRaisesRegex(ValueError, "YouTube", msg=link):
+                self.coach.youtube(link)
+
+    def test_video_form_explains_what_is_wrong(self):
+        library, link = [{"name": "Rosca", "muscle": "Bíceps", "url": "https://youtu.be/abc_DEF-123"}], "https://youtu.be/abc_DEF-124"
+        self.assertEqual(self.coach.clean_video(" Leg press ", " Pernas ", link, library), {"name": "Leg press", "muscle": "Pernas", "url": link})
+        for name, muscle, text in (("", "Pernas", "nome"), ("x" * 101, "Pernas", "nome"), ("Leg", "", "grupo"), ("rosca", "Bíceps", "Já existe")):
+            with self.assertRaisesRegex(ValueError, text):
+                self.coach.clean_video(name, muscle, link, library)
+        self.assertEqual(self.coach.clean_video("rosca", "Bíceps", link, library, old="Rosca")["name"], "rosca")
+
     def test_library_is_used_by_exact_name_and_equivalent(self):
         c = self.coach
         library = [{"name": "Leg Press", "muscle": "Coxas", "url": "https://youtu.be/aaaaaaaaaaa"},

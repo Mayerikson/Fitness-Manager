@@ -45,6 +45,7 @@ from coach import (
     EXPERIENCE,
     FEELINGS,
     GOALS,
+    GROUPS,
     PAIN_AREAS,
     REST,
     TEMPLATES,
@@ -56,6 +57,7 @@ from coach import (
     body_fat,
     cardio_week,
     clean_plan,
+    clean_video,
     days,
     grow_plan,
     how_to_train,
@@ -786,9 +788,45 @@ def progress(data, day, demo):
 # ---------- vídeos ----------
 
 def video_page(data):
-    if not data["videos"]:
-        st.info("Sua biblioteca de vídeos está vazia.")
-        return
+    if data["videos"]:
+        watch(data)
+    else:
+        st.info("Sua biblioteca de vídeos está vazia. Adicione o primeiro abaixo.")
+    muscles = list(dict.fromkeys([*GROUPS, *(v["muscle"] for v in data["videos"])]))
+    with st.expander("➕ Adicionar um vídeo", expanded=not data["videos"]), st.form(f"video-new-{len(data['videos'])}"):
+        name = st.text_input("Nome do vídeo", max_chars=100, help="Com o mesmo nome do exercício da ficha, ele também aparece na aba Treino.")
+        muscle = st.selectbox("Grupo do vídeo", muscles, index=None, placeholder="Escolha ou digite", accept_new_options=True)
+        link = st.text_input("Link do YouTube", max_chars=300, placeholder="https://youtu.be/...")
+        if st.form_submit_button("Adicionar vídeo", type="primary", width="stretch"):
+            keep_video(data, name, muscle, link)
+    if data["videos"]:
+        with st.expander("Corrigir ou apagar um vídeo"):
+            row = st.selectbox("Qual vídeo?", data["videos"], index=None, placeholder="Escolha", format_func=lambda v: v["name"],
+                               key=f"video-edit-{len(data['videos'])}-{hash(json.dumps(data['videos']))}")
+            if row:
+                with st.form(f"video-{row['name']}"):
+                    name = st.text_input("Nome", row["name"], max_chars=100)
+                    muscle = st.selectbox("Grupo muscular", muscles, index=muscles.index(row["muscle"]), accept_new_options=True)
+                    link = st.text_input("Link", row["url"], max_chars=300)
+                    if st.form_submit_button("Salvar correção", type="primary", width="stretch"):
+                        keep_video(data, name, muscle, link, row["name"])
+                if st.button("Apagar vídeo", width="stretch"):
+                    st.session_state.store.delete_video(row["name"])
+                    done("Vídeo apagado da sua lista.")
+    st.caption("Vídeos do YouTube pertencem aos seus autores. O app não tem parceria com eles nem ganha com as visualizações.")
+
+
+def keep_video(data, name, muscle, link, old=None):
+    try:
+        row = clean_video(name, muscle, link, data["videos"], old)
+    except ValueError as exc:
+        st.error(str(exc))
+    else:
+        st.session_state.store.save_video(row, old)
+        done("Vídeo salvo.")
+
+
+def watch(data):
     term = st.text_input("Procurar", placeholder="Exemplo: rosca, agachamento, alongamento").strip().casefold()
     muscles = list(dict.fromkeys(v["muscle"] for v in data["videos"]))
     if term:

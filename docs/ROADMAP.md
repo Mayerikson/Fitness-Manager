@@ -1,6 +1,6 @@
 # Roadmap
 
-Atualizado na 5.1.0-beta.25, em 30/12/2026. O histórico do que já saiu está em `CHANGELOG.md`.
+Atualizado na 5.1.0-beta.26, em 30/12/2026. O histórico do que já saiu está em `CHANGELOG.md`.
 
 Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o treino, depois o resto. Não construir para muitos usuários antes de o app ser útil para um.
 
@@ -14,6 +14,7 @@ Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o t
 - Ficha que sugere mais séries aos poucos para quem está começando ou voltando.
 - Lembrete mensal de baixar a cópia dos dados.
 - Resumo da semana, comparado com a anterior, na aba Evolução.
+- Adicionar, corrigir e apagar vídeos próprios na aba Vídeos.
 
 ## Agora: uso real (3 a 4 semanas)
 

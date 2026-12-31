@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.1.0-beta.26 — seus próprios vídeos
+
+- Aba Vídeos: adicionar, corrigir e apagar um vídeo por nome, grupo e link do YouTube. Aceita os links comuns (navegador, celular, Shorts e compartilhar) e recusa o resto com explicação.
+- Com o mesmo nome do exercício da ficha, o vídeo também aparece na aba Treino.
+- Nenhum vídeo carrega antes de a pessoa pedir, e a tela avisa que os vídeos pertencem aos autores.
+
 ## 5.1.0-beta.25 — a semana em uma frase
 
 - A aba Evolução começa com o resumo da semana: treinos feitos contra os dias da ficha, minutos de cardio e recordes de carga. Logo abaixo, a semana anterior para comparar.

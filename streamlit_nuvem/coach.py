@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 from datetime import date, timedelta
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import parse_qs, quote_plus, urlsplit
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
@@ -406,6 +407,43 @@ def video(exercise: str, library: list[dict] = ()) -> tuple[str, bool]:
     if found:
         return found, True
     return f"https://www.youtube.com/results?search_query={quote_plus('como fazer ' + exercise + ' execução')}", False
+
+
+YOUTUBE = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"}
+
+
+def youtube(link: str) -> str:
+    """Aceita os formatos comuns de link do YouTube e devolve https://youtu.be/ID, o único que o banco guarda."""
+    text = link.strip()
+    try:
+        parts = urlsplit(text if "://" in text else f"https://{text}")
+        host, path = (parts.netloc or "").lower(), parts.path.strip("/").split("/")
+    except ValueError:
+        parts, host, path = None, "", []
+    ident = ""
+    if parts and parts.scheme in ("http", "https"):
+        if host in ("youtu.be", "www.youtu.be"):
+            ident = path[0]
+        elif host in YOUTUBE and path[0] == "watch":
+            ident = parse_qs(parts.query).get("v", [""])[0]
+        elif host in YOUTUBE and path[0] in ("shorts", "embed", "live") and len(path) > 1:
+            ident = path[1]
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", ident):
+        raise ValueError("Não reconheci este link. Abra o vídeo no YouTube, toque em Compartilhar, copie o link e cole aqui. "
+                         "Canais e listas não funcionam.")
+    return f"https://youtu.be/{ident}"
+
+
+def clean_video(name: str, muscle: str | None, link: str, library: list[dict], old: str | None = None) -> dict:
+    """Confere o vídeo digitado. Levanta ValueError com o que corrigir."""
+    name, muscle = name.strip(), (muscle or "").strip()
+    if not 1 <= len(name) <= 100:
+        raise ValueError("Escreva o nome do vídeo, com até 100 letras.")
+    if not 1 <= len(muscle) <= 40:
+        raise ValueError("Escolha ou escreva o grupo, com até 40 letras.")
+    if any(row["name"].casefold() == name.casefold() and row["name"] != old for row in library):
+        raise ValueError("Já existe um vídeo com esse nome. Use outro nome ou corrija o que já está na lista.")
+    return {"name": name, "muscle": muscle, "url": youtube(link)}
 
 
 def hurts(exercise: str, checkin: dict | None, library: list[dict] = ()) -> bool:
