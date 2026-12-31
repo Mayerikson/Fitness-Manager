@@ -1,6 +1,6 @@
 # Roadmap do Anilha
 
-Atualizado em 31/12/2026, na versão 5.1.0-beta.37. Anilha é o nome do aplicativo; Fitness Manager é o nome do projeto.
+Atualizado em 31/12/2026, na versão 5.1.0-beta.38. Anilha é o nome do aplicativo; Fitness Manager é o nome do projeto.
 
 **Onde estamos:** o aplicativo está pronto para uso pessoal. Estamos na **fase 1**, a de usar de verdade.
 
@@ -31,7 +31,8 @@ Atualizado em 31/12/2026, na versão 5.1.0-beta.37. Anilha é o nome do aplicati
 - Mensagens de incentivo com fonte e recado para quem ficou um tempo sem treinar.
 
 **Saúde e segurança**
-- Alertas para procurar médico, termos, autorizações separadas e orientação geral de alimentação, sem dieta.
+- Indicação de especialista com o motivo, gráfico de dor, resumo para a consulta e pausa depois de sinal grave.
+- Termos, autorizações separadas e orientação geral de alimentação, sem dieta.
 - Dados separados por conta, segunda etapa no login, cópia, restauração e exclusão.
 - Limite diário da IA e modo inteligente com chave própria.
 
@@ -58,7 +59,8 @@ Nesta fase, só corrigimos o que atrapalhar o treino.
 **Obrigatório**
 - [ ] Consultar o nome Anilha no INPI, nas lojas e em registro.br.
 - [ ] Advogado revisar termos, política e envio de dados para fora do Brasil. A lista está em [LGPD.md](LGPD.md).
-- [ ] Profissional de educação física revisar as regras de treino, os textos de postura e os desenhos.
+- [ ] Profissional de educação física revisar as regras de treino, os textos de postura e os desenhos. O ideal é ele assinar como responsável técnico, com registro no CREF.
+- [ ] Médico ou fisioterapeuta revisar os avisos de saúde e os limites em `streamlit_nuvem/especialistas.py`.
 - [ ] Autorização por escrito do Leandro Twin para a lista de vídeos, ou vídeos próprios.
 - [ ] Cópia automática do banco, que depende do plano pago do Supabase.
 - [ ] Chave da IA paga, com limite de gasto, ou reservar a chave do dono e cada pessoa usar a sua.

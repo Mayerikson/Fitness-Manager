@@ -540,6 +540,10 @@ def _best_sets(workouts: list[dict], exercise: str) -> list[tuple]:
     return best
 
 
+def exercises_in(workouts: list[dict]) -> list[str]:
+    return list(dict.fromkeys(entry["exercise"] for workout in workouts for entry in workout["entries"]))
+
+
 def _stalled(workouts: list[dict], exercise: str) -> bool:
     best = _best_sets(workouts, exercise)
     return len(best) >= 5 and max(best[:3]) <= max(best[3:6])

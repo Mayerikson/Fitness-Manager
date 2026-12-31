@@ -24,13 +24,15 @@ Registro pessoal de musculação, alimentação, medidas e corrida, em portuguê
 
 Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios e materiais do curso privado. Exemplos e testes usam só dados fictícios.
 
-## Verificação da 5.1.0-beta.37 (31/12/2026)
+## Verificação da 5.1.0-beta.38 (31/12/2026)
 
 | Status | Item | Evidência |
 | --- | --- | --- |
 | PASS | Testes Python e JavaScript, lint e auditoria | comandos em `CONTRIBUTING.md`, Linux com Python 3.13 e Node 22 |
 | PASS | "Como se faz?" e busca pelo desenho | Chromium em tela de celular, claro e escuro, na demonstração |
 | NOT_RUN | Revisão dos textos de postura e dos desenhos | falta um profissional de educação física |
+| PASS | Avisos de especialista e pausa depois de sinal grave | testes das regras; Chromium em tela de celular com servidor local |
+| NOT_RUN | Revisão dos limites dos avisos de saúde | falta um profissional de saúde |
 | PASS | App offline no Chromium em tela de celular | atualização a partir da versão publicada manteve o treino antigo; correção, série repetida, cronômetro e exportação funcionaram sem rede |
 | PASS | Regras de `supabase/schema.sql` | PostgreSQL 16 local com duas contas: a segunda não lê, não grava e não apaga dados da primeira; sem login, acesso negado |
 | PASS | Sincronização e painel | Chromium contra um servidor local que imita a API do Supabase: login, envio ao voltar a internet, correção, renovação de sessão, celular novo e painel |

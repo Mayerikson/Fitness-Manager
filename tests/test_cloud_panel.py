@@ -3,7 +3,7 @@ import json
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -14,6 +14,11 @@ HAS_STREAMLIT = importlib.util.find_spec("streamlit") is not None
 def app_today():
     """O dia do app, que é o de São Paulo; o computador dos testes pode estar em outro fuso."""
     return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+
+
+def conta_version():
+    import conta
+    return conta.POLICY
 
 
 @unittest.skipUnless(HAS_STREAMLIT, "streamlit não instalado")
@@ -144,7 +149,7 @@ class CloudPanelTests(unittest.TestCase):
         from unittest.mock import patch
 
         import ia
-        Account = self.account([{"kind": kind, "version": "2", "created_at": "2026-01-01"} for kind in ("ai_consent", "data_consent")])
+        Account = self.account([{"kind": kind, "version": conta_version(), "created_at": "2026-01-01"} for kind in ("ai_consent", "data_consent")])
         answer = {"feeling": 2, "sleep_hours": None, "pain": False, "pain_areas": [], "alert": False, "activities": []}
 
         def tell(left):
@@ -170,7 +175,7 @@ class CloudPanelTests(unittest.TestCase):
         from unittest.mock import patch
 
         import ia
-        Account = self.account([{"kind": kind, "version": "2", "created_at": "2026-01-01"} for kind in ("ai_consent", "data_consent")])
+        Account = self.account([{"kind": kind, "version": conta_version(), "created_at": "2026-01-01"} for kind in ("ai_consent", "data_consent")])
         answer = {"feeling": 2, "sleep_hours": None, "pain": False, "pain_areas": [], "alert": False, "activities": []}
         with patch.object(self.cloud, "Cloud", Account), patch.object(ia, "check_key") as check, \
                 patch.object(ia, "understand", return_value=answer) as call, patch.object(Account, "use_ai") as count:
@@ -188,7 +193,7 @@ class CloudPanelTests(unittest.TestCase):
 
     def test_shared_key_still_serves_who_is_listed(self):
         from unittest.mock import patch
-        Account = self.account([{"kind": kind, "version": "2", "created_at": "2026-01-01"} for kind in ("ai_consent", "data_consent")])
+        Account = self.account([{"kind": kind, "version": conta_version(), "created_at": "2026-01-01"} for kind in ("ai_consent", "data_consent")])
         for section in ({"key": "x"}, {"key": "x", "emails": ["A@b.c"]}):
             with patch.object(self.cloud, "Cloud", Account):
                 app = self.open_app(Account(), secrets={"gemini": section})
@@ -219,14 +224,14 @@ class CloudPanelTests(unittest.TestCase):
     def test_copy_reminder_opens_the_account_and_leaves_after_the_copy(self):
         from datetime import timezone
         from unittest.mock import patch
-        events = [{"kind": "data_consent", "version": "2", "created_at": "2026-01-01T10:00:00+00:00"}]
+        events = [{"kind": "data_consent", "version": conta_version(), "created_at": "2026-01-01T10:00:00+00:00"}]
         cloud, Account = self.cloud, self.account(events)
         with patch.object(cloud, "Cloud", Account):
             app = self.open_app(Account())
             self.assertFalse(app.exception)
             next(b for b in app.button if b.key == "copy-reminder").click().run()
             self.assertIn("Conta e privacidade", [s.value for s in app.subheader])
-            events.insert(0, {"kind": "export", "version": "2", "created_at": datetime.now(timezone.utc).isoformat()})
+            events.insert(0, {"kind": "export", "version": conta_version(), "created_at": datetime.now(timezone.utc).isoformat()})
             del app.session_state["data"]
             next(b for b in app.button if b.label == "← Voltar ao treino").click().run()
         self.assertFalse(app.exception)
@@ -477,6 +482,19 @@ class CloudPanelTests(unittest.TestCase):
         self.assertFalse([m for m in app.markdown if "**Evite:**" in m.value])
         self.press(app, "Como se faz?")
         self.assertTrue([m for m in app.markdown if "**Evite:**" in m.value])
+
+    def test_serious_sign_pauses_the_training_until_a_doctor_clears_it(self):
+        yesterday = (app_today() - timedelta(days=1)).isoformat()
+        for label, events, alert in (("Já fui avaliado por um médico e liberado", ["medical_ok"], True), ("Marquei sem querer", [], False)):
+            store = self.cloud.Demo(app_today())
+            store.save_checkin({"date": yesterday, "feeling": 3, "alert": True, "pain": True, "pain_areas": [], "note": None})
+            app = self.open_app(store)
+            self.assertIn("Treino pausado", app.error[0].value)
+            self.assertFalse([b for b in app.button if b.label in ("Vamos treinar", "Salvar série")])
+            self.press(app, label)
+            self.assertTrue([b for b in app.button if b.label == "Vamos treinar"])
+            self.assertEqual([e["kind"] for e in store.privacy()], events)
+            self.assertIs(next(c for c in store.checkins() if c["date"] == yesterday)["alert"], alert)
 
     def test_find_an_exercise_by_the_drawing(self):
         app = self.open_app(self.cloud.Demo(app_today()))

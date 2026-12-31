@@ -41,6 +41,7 @@ import altair as alt
 import ajuda
 import cloud
 import conta
+import especialistas
 import execucao
 import ia
 import streamlit as st
@@ -523,6 +524,7 @@ def proposal(data, button, day):
     if st.button(button, type="primary", width="stretch", disabled=not allowed):
         begin(data, name, items)
         done("Ficha pronta. Bom treino!")
+    st.caption("É uma sugestão por regras gerais, não uma prescrição. Mostre a um profissional de educação física e ajuste com ele.")
     st.markdown("**Como treinar melhor**")
     show_tips(profile)
     st.markdown("**Alimentação**")
@@ -693,6 +695,56 @@ def tell_form():
 
 
 # ---------- treino ----------
+
+def paused(data):
+    """Depois de um sinal grave, o treino só volta quando a pessoa diz que foi avaliada."""
+    alert = especialistas.open_alert(data["checkins"], data["privacy"])
+    if not alert:
+        return False
+    st.error(f"**Treino pausado. Procure um médico antes de voltar.** Em {alert['date'][8:10]}/{alert['date'][5:7]} você marcou dor no peito, "
+             "falta de ar, desmaio ou tontura forte. Se estiver acontecendo agora, ligue **192** (SAMU).")
+    if st.button("Já fui avaliado por um médico e liberado", key="alert-cleared"):
+        st.session_state.store.record("medical_ok", conta.POLICY)
+        done("Anotado. Volte com calma e siga o que o médico orientou.", "privacy")
+    if st.button("Marquei sem querer", key="alert-mistake"):
+        row = {key: value for key, value in alert.items() if key in EMPTY_DAY or key in ("date", "feeling")}
+        st.session_state.store.save_checkin(EMPTY_DAY | row | {"alert": False, "pain": bool(alert.get("pain_areas"))})
+        done("Corrigido.", "checkins")
+    return True
+
+
+def safety(expanded=False):
+    with st.expander("🛟 Quando parar e quem procurar", expanded=expanded):
+        st.markdown(especialistas.SAFETY)
+        st.markdown("**Quem procurar**")
+        st.markdown(especialistas.WHO)
+
+
+def specialists(data, day):
+    """Quem pode ajudar, com o motivo tirado dos registros da própria pessoa."""
+    st.subheader("Quem pode te ajudar", anchor=False)
+    st.markdown(especialistas.ROLE)
+    boxes = {"now": st.error, "soon": st.warning, "good": st.info}
+    rows = especialistas.referrals(data["profile"], data["checkins"], data["workouts"], data["privacy"], day)
+    for row in rows:
+        boxes[row["level"]](f"**{row['who']}** · {row['title']}  \n{row['why']}")
+    if not rows:
+        st.caption("Nada nos seus registros pede um especialista agora. Se algo parecer estranho, procure mesmo assim.")
+    pains = especialistas.pain_days(data["checkins"], day)
+    if pains:
+        st.markdown("**Dias com dor nas últimas 4 semanas**")
+        st.altair_chart(alt.Chart(alt.Data(values=pains)).mark_bar(color="#c2571a", size=18, cornerRadiusEnd=4).encode(
+            y=alt.Y("Região:N", title=None, sort=None, axis=alt.Axis(labelLimit=160)),
+            x=alt.X("Dias:Q", title="Dias", axis=alt.Axis(tickMinStep=1, format="d"), scale=alt.Scale(domainMin=0)),
+            tooltip=["Região:N", "Dias:Q"]).properties(height=46 * len(pains) + 40), width="stretch")
+    if data["checkins"] or data["workouts"]:
+        with st.expander("Resumo para levar na consulta"):
+            text = especialistas.visit_summary(data["profile"], data["checkins"], data["workouts"], day)
+            st.write("São os seus registros das últimas 4 semanas. Mostre ao profissional ou copie. Tem dado de saúde: cuidado com quem você compartilha.")
+            st.code(text, language=None, wrap_lines=True)
+            st.download_button("Baixar o resumo", text, f"resumo-consulta-{day}.txt", "text/plain")
+    safety()
+
 
 def medical_reminder(data):
     st.error(health_alerts(data["profile"], data["checkins"])[0])
@@ -922,6 +974,8 @@ def ready_to_start(items, chosen, day):
     if st.button("Vamos treinar", type="primary", icon=":material/fitness_center:", width="stretch"):
         st.session_state[f"started-{day}"] = True
         st.rerun()
+    st.caption("Dor no peito, falta de ar ou tontura forte? Pare e ligue 192.")
+    safety()
     encourage(day)
     music()
 
@@ -997,6 +1051,10 @@ def training(data, day):
             return
 
     if starting:
+        soon = next((r for r in especialistas.referrals(data["profile"], data["checkins"], data["workouts"], data["privacy"], day)
+                     if r["level"] == "soon"), None)
+        if soon:
+            st.warning(f"**{soon['title']}.** {soon['why']} **Procure: {soon['who'].lower()}.**")
         ready_to_start(items, chosen, day)
         return
 
@@ -1192,6 +1250,7 @@ def progress(data, day, demo):
         st.caption(before)
     if not workouts and not checkins and not data["cardio"]:
         st.info("Registre um treino ou o seu dia para ver a evolução aqui.")
+        safety()
         return
     recent = [w for w in workouts if w["date"] > (day - timedelta(days=28)).isoformat()]
     weights = [c for c in checkins if c.get("weight_kg") is not None]
@@ -1203,6 +1262,7 @@ def progress(data, day, demo):
     week = (day - timedelta(days=6)).isoformat()
     totals.metric("Cardio em 7 dias", f"{sum(c['minutes'] for c in data['cardio'] if c['date'] >= week)} min", width="content")
 
+    specialists(data, day)
     st.subheader("O que ajustar")
     notes = review(workouts, checkins, plan["items"] if plan else [], day)
     for title, text in notes:
@@ -1481,6 +1541,7 @@ try:
         st.button("← Voltar ao treino", on_click=open_page, args=(None,))
         st.subheader("Como usar")
         how_to_use()
+        safety(expanded=True)
         questions()
         st.stop()
     if st.session_state.get("page") == "inteligente":
@@ -1509,8 +1570,9 @@ try:
         started = any(w["date"] == day.isoformat() for w in data["workouts"])
         if remind and not started:
             copy_reminder(data)
-        training(data, day)
-        activities(data, day)
+        if not paused(data):
+            training(data, day)
+            activities(data, day)
         if not data["workouts"]:
             with st.expander("Como usar o app", expanded=True):
                 how_to_use()
