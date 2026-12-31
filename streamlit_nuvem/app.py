@@ -442,6 +442,11 @@ def tell_form():
 
 # ---------- treino ----------
 
+def copy_reminder(data):
+    why = "Sua cópia dos dados tem mais de 30 dias" if conta.last_copy(data["privacy"]) else "Seus dados ainda não têm cópia"
+    st.button(f"{why}. **Fazer uma cópia**", key="copy-reminder", icon=":material/save:", type="tertiary", on_click=open_page, args=("conta",))
+
+
 def how_i_am(checkin, day):
     quick = st.pills("Como você está hoje?", list(QUICK), key=f"quick-{day}-{(checkin or {}).get('feeling')}")
     if quick == "Com dor":
@@ -932,8 +937,14 @@ try:
         st.stop()
     tabs = st.tabs(["Treino", "Meu dia", "Evolução", "Ficha", "Vídeos"])
     with tabs[0]:
+        remind = not demo and conta.needs_copy(data["workouts"], data["privacy"], day)
+        started = any(w["date"] == day.isoformat() for w in data["workouts"])
+        if remind and not started:
+            copy_reminder(data)
         training(data, day)
         activities(data, day)
+        if remind and started:  # no meio do treino, o aviso não disputa espaço com as séries
+            copy_reminder(data)
     with tabs[1]:
         my_day(data, day)
     with tabs[2]:

@@ -108,6 +108,47 @@ class CloudPanelTests(unittest.TestCase):
         app.session_state["store"] = store
         return app.run()
 
+    def test_copy_reminder_needs_five_workouts_and_an_old_copy(self):
+        import conta
+        today, five = date(2026, 12, 30), [{"id": str(n)} for n in range(5)]
+        def copied(day):
+            return [{"kind": "ai_consent", "created_at": "2026-12-30T10:00:00+00:00"},
+                    {"kind": "export", "created_at": f"{day}T10:00:00+00:00"}]
+        self.assertTrue(conta.needs_copy(five, [], today))
+        self.assertFalse(conta.needs_copy(five[:4], [], today))
+        self.assertTrue(conta.needs_copy(five, copied("2026-11-29"), today))
+        self.assertFalse(conta.needs_copy(five, copied("2026-11-30"), today))
+
+    def test_copy_reminder_opens_the_account_and_leaves_after_the_copy(self):
+        from datetime import datetime, timezone
+        from unittest.mock import patch
+        cloud, events = self.cloud, [{"kind": "data_consent", "version": "1", "created_at": "2026-01-01T10:00:00+00:00"}]
+        demo = cloud.Demo(date.today())
+
+        class Account(cloud.Cloud):  # conta real, sem rede
+            def __init__(self):
+                self.email, self.factor, self._refresh = "a@b.c", None, "x"
+
+            def _rows(self, name, *_):
+                rows = events if name == "privacy_events" else getattr(demo, "profile" if name == "profiles" else name)()
+                return [rows] if isinstance(rows, dict) else rows
+
+        with patch.object(cloud, "Cloud", Account):
+            app = self.open_app(Account())
+            self.assertFalse(app.exception)
+            next(b for b in app.button if b.key == "copy-reminder").click().run()
+            self.assertIn("Conta e privacidade", [s.value for s in app.subheader])
+            events.insert(0, {"kind": "export", "version": "1", "created_at": datetime.now(timezone.utc).isoformat()})
+            del app.session_state["data"]
+            next(b for b in app.button if b.label == "← Voltar ao treino").click().run()
+        self.assertFalse(app.exception)
+        self.assertFalse([b for b in app.button if b.key == "copy-reminder"])
+
+    def test_demo_has_no_copy_reminder(self):
+        app = self.open_app(self.cloud.Demo(date.today()))
+        self.assertTrue(app.tabs)
+        self.assertFalse([b for b in app.button if b.key == "copy-reminder"])
+
     def test_applying_more_sets_keeps_the_start_of_the_plan(self):
         from datetime import datetime
         from zoneinfo import ZoneInfo

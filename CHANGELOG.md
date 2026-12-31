@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.1.0-beta.24 — lembrete de cópia dos dados
+
+- Aviso discreto na aba Treino quando há 5 ou mais treinos e a última cópia não existe ou tem mais de 30 dias. O botão abre Conta e privacidade, e o aviso some depois de baixar.
+- Durante o treino, o aviso vai para o fim da tela.
+
 ## 5.1.0-beta.23 — a ficha cresce com quem está voltando
 
 - Quem começou ou voltou recebe, na aba Ficha, a sugestão de subir os exercícios principais de 2 para 3 séries. Aparece depois de 3 semanas e 6 treinos na ficha.
