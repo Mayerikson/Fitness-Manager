@@ -1,6 +1,6 @@
 # Roadmap
 
-Atualizado na 5.1.0-beta.31, em 30/12/2026. O histórico do que já saiu está em `CHANGELOG.md`.
+Atualizado na 5.1.0-beta.32, em 30/12/2026. O histórico do que já saiu está em `CHANGELOG.md`.
 
 Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o treino, depois o resto. Não construir para muitos usuários antes de o app ser útil para um.
 
@@ -19,6 +19,7 @@ Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o t
 - "Esqueci minha senha", pronto e desligado até a configuração em `docs/NUVEM.md`.
 - Vídeos automáticos, avisos de saúde, termos e orientação geral de alimentação.
 - Treino guiado, com vídeo oferecido por exercício, fichas e técnicas explicadas e cronômetro com alarme.
+- Modo inteligente com chave própria, perguntas e respostas e mensagens de incentivo.
 - Inventário dos dados e plano de resposta a vazamento em `docs/LGPD.md`.
 
 ## Agora: uso real (3 a 4 semanas)
@@ -43,7 +44,8 @@ Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o t
 
 - [ ] Teste gratuito com 10 pessoas; medir quantas continuam depois de 1 mês.
 - [ ] Só se 5 ou mais continuarem: testar preço e avaliar um app nativo para iPhone e Android.
-- [ ] Lembretes de treino, com opção de desligar.
+- [ ] Lembretes fora do app (e-mail ou notificação), com autorização e opção de desligar.
+- [ ] Missões semanais opcionais, sem punir quem falta.
 
 ## Não fazer por enquanto
 

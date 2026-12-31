@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.1.0-beta.32 — modo normal e modo inteligente, ajuda e incentivo
+
+- **Modo inteligente** no Menu: compara os dois modos e ensina, passo a passo, a pegar uma chave do Gemini, com teste antes de ligar. O modo normal continua completo e sem configuração.
+- A chave da pessoa fica só no navegador dela, some ao tocar em Sair e não usa o limite diário do app.
+- O dono pode reservar a chave dele com `emails` em `[gemini]`, nos Secrets.
+- **Perguntas e respostas** em Como usar.
+- **Incentivo:** uma mensagem por dia antes do treino, com link para o estudo quando há número. Quem ficou 10 dias ou mais sem treinar recebe um recado de boas-vindas, sem cobrança.
+- Não muda o banco.
+
 ## 5.1.0-beta.31 — treino guiado: vídeo oferecido, fichas explicadas e alarme
 
 - **Vamos treinar:** antes de começar, a tela mostra o que o treino trabalha e os exercícios do dia.

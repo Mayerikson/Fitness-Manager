@@ -14,7 +14,7 @@
 **Com quem é compartilhado**
 - **Supabase**, que guarda o banco, em servidores nos Estados Unidos.
 - **Streamlit (Snowflake)**, que executa este app fora do Brasil.
-- **Google Gemini**, só se você autorizar a IA. Ele recebe o que você escrever ou gravar no campo de conversa. No plano gratuito do Gemini, o Google pode usar esse conteúdo para melhorar produtos, e revisores humanos podem lê-lo. O app não guarda o áudio.
+- **Google Gemini**, só se você autorizar a IA. Ele recebe o que você escrever ou gravar no campo de conversa. Se você usar a sua própria chave, ela fica só no seu navegador e passa pelo app para falar com o Google. No plano gratuito do Gemini, o Google pode usar esse conteúdo para melhorar produtos, e revisores humanos podem lê-lo. O app não guarda o áudio.
 - **YouTube**, quando você abre um vídeo.
 
 **Por quanto tempo.** Enquanto a conta existir. Você pode apagar os dados ou a conta quando quiser, em **Menu → Conta e privacidade**.

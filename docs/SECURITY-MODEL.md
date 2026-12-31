@@ -56,4 +56,5 @@ Execution telemetry stores correlation IDs, stage/action names, status codes, re
 
 - `streamlit_nuvem/ia.py` sends only the text or recording to the Gemini API, and only when the signed-in user has authorised the AI and submits it. Audio is not stored. The key lives in Streamlit Secrets.
 - The answer is untrusted: only known fields and values are accepted, the user confirms before saving, and deterministic rules decide the workout. Warning signs are also matched locally.
+- A user may bring their own Gemini key. It is kept in a `SameSite=Strict` cookie bound to the account's e-mail hash, readable by scripts of the app's own address, and in the server's memory during the session. It is never written to the database or the copy, and signing out clears it.
 - Free-tier content may be used by Google and reviewed by people. Use a paid-tier key for real health notes.
