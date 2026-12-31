@@ -62,7 +62,7 @@ Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios
 
 ## Próxima ação
 
-Seguir `docs/NUVEM.md`, abrir o app no celular e usá-lo em treinos reais por 3 a 4 semanas antes de criar funcionalidades. Vídeos entram pela aba Vídeos; uma lista grande ainda pode ser importada direto na tabela `videos`. A lista de terceiros não vai para o Git. Escolher a licença (`LICENSE-STATUS.md`).
+Fase 1 de `docs/ROADMAP.md`: usar o app em treinos reais por 3 a 4 semanas antes de criar funcionalidades. Vídeos entram pela aba Vídeos; uma lista grande ainda pode ser importada direto na tabela `videos`. A lista de terceiros não vai para o Git. Escolher a licença (`LICENSE-STATUS.md`).
 
 ## Ao concluir uma mudança
 
