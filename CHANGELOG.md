@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.1.0-beta.20 — fale com o app
+
+- Botão de microfone na entrevista e em **Conte como você está**. Ao parar de gravar, o Gemini transcreve e preenche; a tela mostra o que ouviu para a pessoa conferir.
+- O áudio vai para o Google Gemini e não é guardado pelo app. Escrever continua possível.
+
 ## 5.1.0-beta.19 — entrevista no primeiro acesso, técnicas e cardio
 
 - Primeiro acesso começa por uma conversa: a pessoa conta sua história, a IA preenche as respostas e a tela mostra o que faltou dizer. Sem IA, as mesmas perguntas aparecem direto.

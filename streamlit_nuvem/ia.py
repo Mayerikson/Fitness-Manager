@@ -5,6 +5,7 @@ foi entendido, e as regras de coach.py decidem o treino.
 """
 from __future__ import annotations
 
+import base64
 import json
 import re
 import unicodedata
@@ -16,6 +17,8 @@ URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateC
 MODEL = "gemini-3.5-flash-lite"
 MAX_TEXT = 500
 MAX_STORY = 1000
+MAX_AUDIO = 10_000_000  # cerca de 5 minutos de gravação
+HEARD = {"type": "string", "description": "Transcrição fiel do que a pessoa falou, em português. Vazio se não houver fala"}
 
 SCHEMA = {
     "type": "object",
@@ -120,22 +123,34 @@ def _clean_story(data: object, text: str) -> dict:
             "limitation": data.get("limitation") is True or mentions_alert(text), "alert": mentions_alert(text)}
 
 
-def _call(key: str, model: str, prompt: str, schema: dict | None):
+def _call(key: str, model: str, parts: list[dict], schema: dict | None, timeout: int):
     config: dict = {"maxOutputTokens": 2048}
     if schema:
         config["responseFormat"] = {"text": {"mimeType": "application/json", "schema": schema}}
     try:
-        return requests.post(URL.format(model=model), timeout=20, headers={"x-goog-api-key": key},
-                             json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": config})
+        return requests.post(URL.format(model=model), timeout=timeout, headers={"x-goog-api-key": key},
+                             json={"contents": [{"parts": parts}], "generationConfig": config})
     except requests.RequestException as exc:
         raise IAError("A IA não respondeu. Use os botões por enquanto.") from exc
 
 
-def _read(text: str, key: str, model: str, template: str, schema: dict, clean) -> dict:
-    prompt = template.format(schema=json.dumps(schema["properties"], ensure_ascii=False), text=json.dumps(text, ensure_ascii=False))
-    response = _call(key, model, prompt, schema)
+def _read(source: str | bytes, limit: int, key: str, model: str, template: str, schema: dict, clean) -> dict:
+    """Lê texto ou áudio (WAV). Com áudio, devolve também "transcript", para a pessoa conferir o que foi ouvido."""
+    spoken = isinstance(source, bytes)
+    text = "" if spoken else source.strip()[:limit]
+    if spoken and len(source) > MAX_AUDIO:
+        raise IAError("A gravação ficou longa demais. Tente em até 2 minutos.")
+    if spoken:
+        schema = {**schema, "properties": {"transcript": HEARD, **schema["properties"]}, "required": ["transcript", *schema["required"]]}
+    prompt = template.format(schema=json.dumps(schema["properties"], ensure_ascii=False),
+                             text="está no áudio anexo" if spoken else json.dumps(text, ensure_ascii=False))
+    parts = [{"text": prompt}]
+    if spoken:
+        parts.append({"inlineData": {"mimeType": "audio/wav", "data": base64.b64encode(source).decode()}})
+    timeout = 60 if spoken else 20
+    response = _call(key, model, parts, schema, timeout)
     if response.status_code == 400 and "API key" not in response.text:
-        response = _call(key, model, prompt, None)  # modelo sem suporte ao formato
+        response = _call(key, model, parts, None, timeout)  # modelo sem suporte ao formato
     if response.status_code == 429:
         raise IAError("O limite da IA foi atingido. Use os botões ou tente mais tarde.")
     if response.status_code in (400, 401, 403):
@@ -145,27 +160,31 @@ def _read(text: str, key: str, model: str, template: str, schema: dict, clean) -
     if not response.ok:
         raise IAError("A IA não respondeu. Use os botões por enquanto.")
     try:
-        parts = response.json()["candidates"][0]["content"]["parts"]
-        answer = "".join(part.get("text", "") for part in parts if not part.get("thought"))
+        reply = response.json()["candidates"][0]["content"]["parts"]
+        answer = "".join(part.get("text", "") for part in reply if not part.get("thought"))
         data = json.loads(answer[answer.index("{"):answer.rindex("}") + 1])
     except (KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
         if mentions_alert(text):
             return clean({}, text)
-        raise IAError("A IA não entendeu o texto. Use os botões por enquanto.") from exc
-    return clean(data, text)
+        raise IAError("A IA não entendeu. Tente de novo ou use os botões.") from exc
+    if not spoken:
+        return clean(data, text)
+    heard = data.get("transcript")
+    text = heard.strip()[:limit] if isinstance(heard, str) else ""
+    if not text:
+        raise IAError("Não ouvi nenhuma fala. Confira o microfone e grave de novo.")
+    return clean(data, text) | {"transcript": text}
 
 
-def understand(text: str, key: str, model: str = MODEL) -> dict:
+def understand(source: str | bytes, key: str, model: str = MODEL) -> dict:
     """Campos de "Meu dia" entendidos a partir do relato. Nada é salvo aqui."""
-    text = text.strip()[:MAX_TEXT]
-    if not text:
+    if not source.strip():
         raise IAError("Escreva como você está.")
-    return _read(text, key, model, PROMPT, SCHEMA, _clean)
+    return _read(source, MAX_TEXT, key, model, PROMPT, SCHEMA, _clean)
 
 
-def interview(text: str, key: str, model: str = MODEL) -> dict:
+def interview(source: str | bytes, key: str, model: str = MODEL) -> dict:
     """Perfil entendido a partir da apresentação. O que faltou volta como None."""
-    text = text.strip()[:MAX_STORY]
-    if not text:
+    if not source.strip():
         raise IAError("Conte um pouco sobre você e o seu treino.")
-    return _read(text, key, model, STORY_PROMPT, STORY_SCHEMA, _clean_story)
+    return _read(source, MAX_STORY, key, model, STORY_PROMPT, STORY_SCHEMA, _clean_story)
