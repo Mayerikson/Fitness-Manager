@@ -64,13 +64,54 @@ class CoachTests(unittest.TestCase):
 
     def test_legs_and_glutes_plan_follows_the_same_rules(self):
         c = self.coach
-        name, items, reasons = c.personalize(self.profile(experience="new", pain_areas=["Joelho"]), legs=True)
+        name, items, reasons = c.personalize(self.profile(experience="new", pain_areas=["Joelho"]), areas=["Pernas e glúteos"])
         self.assertIn("glúteos", name)
         self.assertEqual(max(i["sets"] for i in items), 2)
         self.assertFalse([i for i in items if c.hurts(i["exercise"], {"pain_areas": ["Joelho"]})])
         self.assertIn("parte de cima", reasons[0])
         lower = [i for i in c.FOCUS[name] if c.SIMPLE[c.group_of(i["exercise"])] in ("pernas", "posterior e glúteos", "glúteos", "panturrilha")]
         self.assertGreater(len(lower), len(c.FOCUS[name]) / 2)
+
+    def test_every_group_belongs_to_one_part_of_the_body(self):
+        c = self.coach
+        self.assertEqual(sorted(g for groups in c.AREAS.values() for g in groups), sorted(c.GROUPS))
+        self.assertLessEqual(max(len(c.join_areas(p)) for p in __import__("itertools").combinations(c.AREAS, c.MAX_AREAS)), 40)  # limite do banco
+
+    def test_priority_adds_exercises_without_removing_any_part(self):
+        c = self.coach
+
+        def parts(items):
+            return {c.SIMPLE[c.group_of(i["exercise"])] for i in items}
+        for area in c.AREAS:
+            for days in (3, 4, 6):
+                for experience in ("new", "regular"):
+                    profile = self.profile(days_per_week=days, experience=experience)
+                    base, (_, items, reasons) = c.personalize(profile)[1], c.personalize(profile, [area])
+                    count = lambda rows, area=area: sum(c.group_of(i["exercise"]) in c.AREAS[area] for i in rows)  # noqa: E731
+                    self.assertGreater(count(items), count(base), area)
+                    self.assertGreaterEqual(parts(items) & {"peito", "costas", "pernas"}, {"peito", "costas", "pernas"})
+                    self.assertIn(area.lower(), reasons[0].lower())
+                    self.assertEqual(max(i["sets"] for i in items) <= 2, experience == "new")
+                    for day in c.days(items):
+                        names = [i["exercise"] for i in items if i["day"] == day]
+                        self.assertEqual(len(names), len(set(names)))
+                        # rosca, tríceps e aberturas não cansam a pessoa antes dos exercícios grandes
+                        if area in ("Peito", "Braços", "Ombros"):
+                            big = [n for n, name in enumerate(names) if c.group_of(name) in c.MAIN_GROUPS]
+                            added = [n for n, name in enumerate(names) if name not in {i["exercise"] for i in base}
+                                     and c.group_of(name) not in c.MAIN_GROUPS]
+                            self.assertTrue(not added or min(added) > max(big), (area, names))
+
+    def test_only_what_the_person_wants_today(self):
+        c = self.coach
+        items = c.only(["Peito", "Braços"], self.profile())
+        self.assertEqual({c.group_of(i["exercise"]) in c.AREAS["Peito"] + c.AREAS["Braços"] for i in items}, {True})
+        self.assertEqual((len(items), {i["day"] for i in items}), (6, {"Peito + Braços"}))
+        self.assertEqual({i["sets"] for i in c.only(["Costas"], self.profile(experience="returning"))}, {2})
+        self.assertFalse([i for i in c.only(["Ombros"], self.profile(pain_areas=["Ombro"]))])
+        self.assertEqual(c.split_areas("Peito + Braços"), ["Peito", "Braços"])
+        for other in ("A", "Superior 1", None, "Peito + Nuca"):
+            self.assertEqual(c.split_areas(other), [])
 
     def test_advanced_plans_warn_beginners_and_stop_with_pain(self):
         c, gvt = self.coach, "Treino alemão de volume (GVT) · 3 dias"

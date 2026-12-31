@@ -444,9 +444,23 @@ class CloudPanelTests(unittest.TestCase):
         store = self.cloud.Demo(app_today())
         store._plans, store._checkins, store._workouts = [], [], []
         app = self.open_app(store)
-        next(c for c in app.get("button_group") if c.label == "Onde você quer mais foco?").set_value("Pernas e glúteos").run()
+        next(c for c in app.get("button_group") if c.label.startswith("Quer dar prioridade")).set_value(["Pernas e glúteos"]).run()
         self.press(app, "Começar com esta ficha")
         self.assertIn("glúteos", store.plans()[0]["name"])
+
+    def test_person_trains_only_the_chosen_parts_and_comes_back_to_them(self):
+        store = self.cloud.Demo(app_today())
+        app = self.open_app(store)
+        next(c for c in app.get("button_group") if c.label == "Qual treino fazer?").set_value("Só quero…").run()
+        self.assertFalse(app.exception)
+        next(c for c in app.get("button_group") if c.label.startswith("O que você quer treinar")).set_value(["Peito", "Braços"]).run()
+        self.press(app, "Vamos treinar")
+        self.press(app, "Salvar série")
+        saved = store.workouts()[0]
+        self.assertEqual((saved["plan_day"], saved["entries"][-1]["exercise"]), ("Peito + Braços", "Supino reto com barra"))
+        again = self.open_app(store)  # abriu de novo no meio do treino
+        self.assertFalse(again.exception)
+        self.assertTrue([s for s in again.subheader if s.value == "Peito + Braços"])
 
     def test_ready_videos_appear_in_the_workout_without_searching(self):
         store = self.cloud.Demo(app_today())
