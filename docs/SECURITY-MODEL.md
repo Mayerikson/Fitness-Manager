@@ -45,8 +45,12 @@ Execution telemetry stores correlation IDs, stage/action names, status codes, re
 - The phone keeps the session in `localStorage`. Every GitHub Pages site under the same `usuario.github.io` shares that origin, so do not publish untrusted scripts there. The password itself is not stored.
 - The panel receives the password on the Streamlit server to sign in, and keeps only the session tokens in memory. With "Continuar conectado", the refresh token is also stored in a `SameSite=Strict` cookie readable by scripts of that app's own address; signing out revokes the session and clears it.
 
+- With the second step on, `private.session_ok()` is a restrictive policy on every table: a password-only session reads and writes nothing. If the authenticator is lost, the project owner removes the factor in the Supabase dashboard.
+- `privacy_events` is append-only for users; dates come from the database. `delete_my_account()` removes the auth user, and every table cascades.
+- The exported copy is plain JSON with health data. Whoever has the file can read it.
+
 ## Optional AI interpretation
 
-- `streamlit_nuvem/ia.py` sends only the free-text note to the Gemini API, and only when the signed-in user submits it. The key lives in Streamlit Secrets.
+- `streamlit_nuvem/ia.py` sends only the text or recording to the Gemini API, and only when the signed-in user has authorised the AI and submits it. Audio is not stored. The key lives in Streamlit Secrets.
 - The answer is untrusted: only known fields and values are accepted, the user confirms before saving, and deterministic rules decide the workout. Warning signs are also matched locally.
 - Free-tier content may be used by Google and reviewed by people. Use a paid-tier key for real health notes.

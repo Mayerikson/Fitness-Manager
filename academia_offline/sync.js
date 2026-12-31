@@ -7,6 +7,8 @@ const cloud = (() => {
     const configured = Boolean(url && key);
     const sessionKey = `fitness-manager-academia:${location.pathname.replace(/index\.html$/, "")}:sessao`;
 
+    let waiting = null;
+
     class SignedOutError extends GymError {}
 
     function session() {
@@ -41,7 +43,23 @@ const cloud = (() => {
         if (response.status === 429) throw new GymError("Muitas tentativas. Espere alguns minutos.");
         if (response.status >= 500) throw new GymError("O banco online não respondeu. Ele pode estar pausado.");
         if (!response.ok) throw new GymError("E-mail ou senha incorretos.");
-        store(await response.json(), email);
+        const data = await response.json();
+        const factor = data.user?.factors?.find((item) => item.status === "verified");
+        waiting = factor ? {data, email, factor: factor.id} : null;
+        if (!factor) store(data, email);
+        return !factor;
+    }
+
+    // Segunda etapa: sem ela, o banco não entrega os dados desta conta.
+    async function verifyCode(code) {
+        if (!/^\d{6}$/.test(code)) throw new GymError("Digite os 6 números do aplicativo autenticador.");
+        const send = (action, body) => request(`/auth/v1/factors/${waiting.factor}/${action}`,
+            {method: "POST", token: waiting.data.access_token, body: JSON.stringify(body)});
+        const challenge = await send("challenge", {});
+        const response = challenge.ok ? await send("verify", {challenge_id: (await challenge.json()).id, code}) : challenge;
+        if (!response.ok) throw new GymError("Código incorreto ou vencido. Tente o próximo código.");
+        store(await response.json(), waiting.email);
+        waiting = null;
     }
 
     async function refresh(rejected) {
@@ -100,5 +118,5 @@ const cloud = (() => {
         if (current) await request("/auth/v1/logout?scope=local", {method: "POST", token: current.access}).catch(() => {});
     }
 
-    return {configured, session, signIn, signOut, push, pull};
+    return {configured, session, signIn, verifyCode, signOut, push, pull};
 })();

@@ -170,6 +170,10 @@
         <input id="sync-email" type="email" required autocomplete="username">
         <label for="sync-password">Senha</label>
         <input id="sync-password" type="password" required autocomplete="current-password">
+        <div id="sync-code-row" hidden>
+          <label for="sync-code">Código de 6 números do autenticador</label>
+          <input id="sync-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+        </div>
         <button id="sync-in" type="submit">Entrar</button>
       </form>
       <div id="sync-signed" class="actions" hidden>

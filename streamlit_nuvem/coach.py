@@ -189,6 +189,23 @@ def how_to_train(profile: dict) -> list[tuple[str, str]]:
     return tips
 
 
+REST = {"strength": 150, "endurance": 60}  # segundos entre séries; 90 para os outros objetivos
+
+
+def workout_summary(entries: list[dict], workouts: list[dict], today: date) -> dict:
+    """Resumo do treino de hoje e os recordes de carga em relação aos treinos anteriores."""
+    best: dict[str, float] = {}
+    for workout in workouts:
+        if workout["date"] < today.isoformat():
+            for entry in workout["entries"]:
+                best[entry["exercise"]] = max(best.get(entry["exercise"], 0), entry["loadKg"])
+    now: dict[str, float] = {}
+    for entry in entries:
+        now[entry["exercise"]] = max(now.get(entry["exercise"], 0), entry["loadKg"])
+    return {"exercises": len(now), "sets": len(entries), "volume": round(sum(e["reps"] * e["loadKg"] for e in entries)),
+            "records": [name for name, load in now.items() if name in best and load > best[name]]}
+
+
 def cardio_week(rows: list[dict], today: date) -> str:
     """Quanto de atividade aeróbica nos últimos 7 dias, com a referência geral da OMS para adultos."""
     since = (today - timedelta(days=6)).isoformat()
