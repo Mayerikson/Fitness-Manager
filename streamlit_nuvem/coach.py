@@ -110,6 +110,97 @@ TEMPLATES = {
 }
 
 
+# Fichas para quem já tem base. Não entram na sugestão pelo perfil: a pessoa escolhe sabendo o que são.
+ADVANCED = {
+    "Treino alemão de volume (GVT) · 3 dias": _plan(
+        A=[("Supino reto com barra", 10, "10"), ("Crucifixo máquina", 3, "10-12"), ("Tríceps na polia", 3, "10-12")],
+        B=[("Puxada na frente", 10, "10"), ("Remada baixa", 3, "10-12"), ("Rosca direta", 3, "10-12")],
+        C=[("Leg press", 10, "10"), ("Cadeira flexora", 3, "10-12"), ("Panturrilha em pé", 3, "10-15")]),
+    "Força 5×5 · 3 dias": _plan(
+        A=[("Agachamento livre", 5, "5"), ("Supino reto com barra", 5, "5"), ("Remada baixa", 3, "8-10")],
+        B=[("Levantamento terra romeno", 3, "6-8"), ("Desenvolvimento com barra", 5, "5"), ("Puxada na frente", 3, "8-10")],
+        C=[("Leg press", 4, "6-8"), ("Supino inclinado com barra", 4, "6-8"), ("Remada curvada com barra, pegada pronada", 5, "5")]),
+    "ABCDE, um grupo por dia · 5 dias": _plan(
+        A=[("Supino reto com barra", 4, "8-12"), ("Supino inclinado com halteres", 4, "8-12"), ("Crucifixo máquina", 3, "10-15"),
+           ("Crossover", 3, "12-15")],
+        B=[("Puxada na frente", 4, "8-12"), ("Remada curvada com barra, pegada pronada", 4, "8-12"), ("Remada baixa", 3, "8-12"),
+           ("Remada unilateral com halter", 3, "10-12")],
+        C=[("Agachamento livre", 4, "8-12"), ("Leg press", 4, "8-12"), ("Cadeira extensora", 3, "10-15"), ("Cadeira flexora", 4, "10-15"),
+           ("Panturrilha em pé", 4, "10-15")],
+        D=[("Desenvolvimento com halteres", 4, "8-12"), ("Elevação lateral com halteres", 4, "10-15"), ("Abdominal na polia", 3, "10-15")],
+        E=[("Rosca direta", 3, "8-12"), ("Rosca martelo", 3, "10-12"), ("Tríceps na polia", 3, "8-12"), ("Tríceps francês", 3, "10-12")]),
+}
+ALL_TEMPLATES = TEMPLATES | ADVANCED
+
+# O que é cada ficha, para quem serve e o que procurar no canal recomendado.
+METHODS = {
+    "Corpo inteiro · 3 dias": {
+        "what": "Todo treino trabalha o corpo todo, com exercícios diferentes nos dias A, B e C. Cada músculo é treinado várias vezes por semana. "
+                "Se faltar um dia, nenhum músculo fica para trás.",
+        "who": "Quem começa, quem volta de uma pausa e quem treina 2 ou 3 vezes por semana.", "search": "treino full body"},
+    "ABC por grupos · 3 a 6 dias": {
+        "what": "Divide o corpo em três treinos. A: peito, ombros e tríceps, os músculos que empurram. B: costas e bíceps, os que puxam. C: pernas "
+                "e abdômen. Enquanto um grupo trabalha, os outros descansam. Rende mais quando você repete a sequência na semana (ABCABC).",
+        "who": "Quem já treina com regularidade e consegue ir 5 ou 6 vezes. Indo só 3 vezes, cada músculo treina uma vez por semana, e o corpo "
+               "inteiro costuma aproveitar melhor.", "search": "treino ABC"},
+    "Superior e inferior · 4 dias": {
+        "what": "Dois dias para a parte de cima e dois para as pernas. Cada músculo treina duas vezes por semana, com descanso no meio.",
+        "who": "Quem consegue ir 4 vezes por semana, com ou sem muita experiência.", "search": "treino upper lower"},
+    "Treino alemão de volume (GVT) · 3 dias": {
+        "what": "O famoso 10×10: 10 séries de 10 repetições no exercício principal, sempre com o mesmo peso, e 60 a 90 segundos de descanso. "
+                "Use um peso leve, cerca de 60% do seu máximo, com o qual você faria umas 20 repetições. Parece fácil no começo e fica muito "
+                "difícil no fim. Faça por 4 a 6 semanas e depois mude. Nos estudos feitos até agora, 10 séries não deram mais resultado que 5.",
+        "who": "Só quem já treina com regularidade, tem boa técnica e quer um período diferente. Dá muita dor muscular.",
+        "search": "GVT German Volume Training"},
+    "Força 5×5 · 3 dias": {
+        "what": "Poucas repetições com mais peso: 5 séries de 5 nos exercícios grandes e 2 a 3 minutos de descanso. O foco é levantar mais, aos poucos.",
+        "who": "Quem já domina agachamento, supino e remada com barra. Peça para alguém acompanhar as séries pesadas.", "search": "treino de força 5x5"},
+    "ABCDE, um grupo por dia · 5 dias": {
+        "what": "Um grupo por dia: peito, costas, pernas, ombros e braços. Muito trabalho em cada músculo, uma vez por semana.",
+        "who": "Quem já tem bastante experiência e nunca falta. Se perder um dia, aquele músculo fica duas semanas sem treino.",
+        "search": "treino ABCDE"},
+}
+TECHNIQUES = {
+    "Drop-set": {"what": "Termine a série, baixe o peso em uns 20% a 30% e continue sem descansar.",
+                 "who": "Na última série de exercícios simples, como rosca, extensora ou polia.", "search": "drop set"},
+    "Rest-pause": {"what": "Faça a série, descanse só 10 a 20 segundos e tente mais algumas repetições com o mesmo peso.",
+                   "who": "Bom quando há pouco tempo. Prefira máquinas, por segurança.", "search": "rest pause"},
+    "Bi-set": {"what": "Dois exercícios seguidos, sem descanso entre eles. Exemplo: rosca direta e tríceps na polia.",
+               "who": "Para encurtar o treino. É mais fácil com músculos opostos.", "search": "bi set"},
+    "FST-7": {"what": "No último exercício do músculo, 7 séries de 8 a 12 repetições com só 30 a 45 segundos de descanso.",
+              "who": "Quem é avançado. Use em um músculo por treino.", "search": "FST-7"},
+}
+
+
+def method_warning(name: str, profile: dict | None, checkins: list[dict], today: date) -> tuple[str, str] | None:
+    """Ficha avançada: "stop" quando há dor recente, "warn" quando falta base."""
+    if name not in ADVANCED:
+        return None
+    week = (today - timedelta(days=6)).isoformat()
+    if any(c.get("pain") or c.get("alert") or c.get("pain_areas") for c in checkins if c["date"] >= week):
+        return "stop", "Você marcou dor nos últimos 7 dias. Esta ficha exige muito. Espere passar e, se continuar, procure um profissional."
+    if not profile or profile["experience"] != "regular":
+        return "warn", ("Não recomendo esta ficha para quem está começando ou voltando. O volume ou a carga são altos, e o risco de se machucar "
+                        "ou desistir aumenta. Fique primeiro uns 3 meses em uma ficha mais simples.")
+    return None
+
+
+SIMPLE = {"Peito": "peito", "Peito inclinado": "peito", "Peito (abertura)": "peito", "Costas (remada)": "costas", "Costas (puxada)": "costas",
+          "Ombros": "ombros", "Ombros (lateral)": "ombros", "Bíceps": "bíceps", "Tríceps": "tríceps", "Pernas (joelho)": "pernas",
+          "Quadríceps": "pernas", "Posterior e glúteo": "posterior e glúteos", "Posterior": "posterior e glúteos", "Panturrilha": "panturrilha",
+          "Abdômen": "abdômen"}
+
+
+def group_of(exercise: str) -> str | None:
+    return next((group for group, names in GROUPS.items() if exercise in names), None)
+
+
+def focus(items: list[dict], day: str) -> str:
+    """O que o treino do dia trabalha, em palavras simples."""
+    names = list(dict.fromkeys(SIMPLE[group] for item in items if item["day"] == day and (group := group_of(item["exercise"]))))
+    return ", ".join(names[:-1]) + (" e " if len(names) > 1 else "") + names[-1] if names else ""
+
+
 CHANNEL, CHANNEL_URL = "Leandro Twin", "https://www.youtube.com/@LeandroTwin"
 GOALS = {"hypertrophy": "Ganhar massa e peso (bulking)", "fat_loss": "Emagrecer, perder gordura (cutting)",
          "recomp": "Perder gordura e ganhar músculo", "strength": "Ganhar força", "endurance": "Resistência muscular",
@@ -195,7 +286,8 @@ def how_to_train(profile: dict) -> list[tuple[str, str]]:
     return tips
 
 
-REST = {"strength": 150, "endurance": 60}  # segundos entre séries; 90 para os outros objetivos
+REST = {"strength": 180, "endurance": 60}  # segundos entre séries; 120 para os outros objetivos
+RESTS = {60: "1 min", 90: "1 min 30", 120: "2 min", 180: "3 min"}
 
 
 def workout_summary(entries: list[dict], workouts: list[dict], today: date) -> dict:

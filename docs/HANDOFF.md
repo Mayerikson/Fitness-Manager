@@ -24,7 +24,7 @@ Registro pessoal de musculação, alimentação, medidas e corrida, em portuguê
 
 Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios e materiais do curso privado. Exemplos e testes usam só dados fictícios.
 
-## Verificação da 5.1.0-beta.30 (30/12/2026)
+## Verificação da 5.1.0-beta.31 (30/12/2026)
 
 | Status | Item | Evidência |
 | --- | --- | --- |
@@ -46,8 +46,10 @@ Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios
 | PASS | Limite da IA | `tests/test_schema_sql.py` em PostgreSQL 16: a pessoa não zera, não altera e não vê o contador de outra; tela com conta e IA simuladas |
 | PASS | Esqueci minha senha | Chromium contra servidor local que imita o login: link vencido, senha recusada, código errado e troca com e sem segunda etapa |
 | PASS | Entrevista nova, avisos médicos, alimentação e vídeos automáticos | testes de regra, tela e PostgreSQL 16; Chromium em 390 px, com dados fictícios |
+| PASS | Treino guiado, troca de vídeo e cronômetro com alarme | testes de tela; Chromium em 390 px: iniciar, parar, continuar, reiniciar, +30 s, tocar e desligar |
+| NOT_RUN | Alarme em iPhone e Android físicos | aguarda o dono |
 | NOT_RUN | E-mail real de "Esqueci minha senha" | aguarda o dono configurar o Supabase e o `reset_url` |
-| PASS | SQL da beta.30 no projeto real | o dono executou e o Supabase respondeu com sucesso |
+| PASS | SQL da beta.31 no projeto real | o dono executou e o Supabase respondeu com sucesso |
 | NOT_RUN | Segunda etapa no projeto real | aguarda o dono ligar com o próprio autenticador |
 | NOT_RUN | Celular físico, Safari, Windows, bot real do Telegram, transcrição real e GitHub Actions | fora do ambiente desta verificação |
 

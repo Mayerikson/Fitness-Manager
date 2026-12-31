@@ -296,13 +296,46 @@ class CloudPanelTests(unittest.TestCase):
         self.assertEqual(len(store.plans()), 1)
         self.assertEqual([e["kind"] for e in store.privacy()], ["medical_ok"])
 
+    def press(self, app, label):
+        next(b for b in app.button if b.label == label).click().run()
+        self.assertFalse(app.exception)
+
+    def test_refused_video_can_be_replaced_and_stays_saved(self):
+        store = self.cloud.Demo(date.today())
+        store._videos = []
+        store._catalog = [{"name": "Agachamento Livre", "muscle": "Coxas", "url": "https://youtu.be/abc_DEF-123"}]
+        app = self.open_app(store)
+        self.press(app, "Vamos treinar")
+        self.press(app, "Não, quero outro")
+        link = next(t for t in app.text_input if t.label.startswith("Cole o link"))
+        link.input("https://vimeo.com/1")
+        self.press(app, "Salvar para este exercício")
+        self.assertEqual((store.videos(), len(app.error)), ([], 1))
+        next(t for t in app.text_input if t.label.startswith("Cole o link")).input("https://www.youtube.com/watch?v=abc_DEF-999")
+        self.press(app, "Salvar para este exercício")
+        self.assertEqual(store.videos(), [{"name": "Agachamento livre", "muscle": "Pernas (joelho)", "url": "https://youtu.be/abc_DEF-999"}])
+        self.assertTrue([m for m in app.markdown if "vídeo que você salvou" in m.value])
+        self.press(app, "Voltar ao do Leandro Twin")
+        self.assertEqual(store.videos(), [])
+
+    def test_workout_starts_with_a_button_and_a_timer(self):
+        app = self.open_app(self.cloud.Demo(date.today()))
+        self.assertFalse([b for b in app.button if b.label == "Salvar série"])
+        self.press(app, "Vamos treinar")
+        self.assertTrue([b for b in app.button if b.label == "Salvar série"])
+        self.press(app, "Salvar série")
+        self.assertTrue([b for b in app.button if b.label == "Salvar série"])  # depois da primeira série, continua no treino
+
     def test_ready_videos_appear_in_the_workout_without_searching(self):
         store = self.cloud.Demo(date.today())
         store._videos = []
         store._catalog = [{"name": "Agachamento Livre", "muscle": "Coxas", "url": "https://youtu.be/abc_DEF-123"}]
         app = self.open_app(store)
-        self.assertTrue([t for t in app.toggle if t.label == "Ver vídeo da execução"])
+        self.press(app, "Vamos treinar")
+        self.assertTrue([m for m in app.markdown if "Recomendamos o vídeo do Leandro Twin" in m.value])
         self.assertFalse(app.get("video"))
+        self.press(app, "Ver agora")
+        self.assertEqual(len(app.get("video")), 1)
         next(t for t in app.toggle if t.label.startswith("Vídeos automáticos")).set_value(False).run()
         self.assertFalse(app.exception)
         self.assertIs(store.profile()["auto_videos"], False)

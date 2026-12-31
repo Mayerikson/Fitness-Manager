@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.1.0-beta.31 — treino guiado: vídeo oferecido, fichas explicadas e alarme
+
+- **Vamos treinar:** antes de começar, a tela mostra o que o treino trabalha e os exercícios do dia.
+- **Vídeo já oferecido em cada exercício**, do Leandro Twin. Se a pessoa não quiser, pesquisa no YouTube ou escolhe outro da lista ali mesmo; o link fica salvo para aquele exercício.
+- **Fichas explicadas:** o que é, para quem serve e o que cada dia trabalha. Três fichas novas para quem já tem base: treino alemão de volume (GVT), Força 5×5 e ABCDE. O app avisa quem está começando ou voltando e não libera com dor recente.
+- **Técnicas avançadas explicadas:** drop-set, rest-pause, bi-set e FST-7.
+- **Cronômetro com alarme:** 1, 1,5, 2 ou 3 minutos, com iniciar, parar, continuar, reiniciar e +30 s. O padrão passou de 90 segundos para 2 minutos (3 para força).
+- Não muda o banco.
+
 ## 5.1.0-beta.30 — mais explicado, vídeos prontos e avisos de saúde
 
 **Execute o SQL desta versão antes de atualizar.**

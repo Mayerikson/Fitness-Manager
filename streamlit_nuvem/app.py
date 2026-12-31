@@ -5,6 +5,7 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import quote_plus
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -40,9 +41,12 @@ import ia
 import streamlit as st
 from cloud import Cloud, CloudError, Demo, SignedOut, describe, exercises, export_document, load_history, weekly_counts
 from coach import (
+    ADVANCED,
+    ALL_TEMPLATES,
     CARDIO,
     CATALOG,
     CHANNEL,
+    CHANNEL_URL,
     DIET,
     EFFORT,
     EXPERIENCE,
@@ -50,8 +54,11 @@ from coach import (
     GOALS,
     GROUPS,
     PAIN_AREAS,
+    METHODS,
     REST,
-    TEMPLATES,
+    RESTS,
+    TECHNIQUES,
+    VIDEOS,
     adapt_day,
     advise,
     ai_summary,
@@ -63,13 +70,16 @@ from coach import (
     clean_plan,
     clean_video,
     days,
+    focus,
     food_guide,
+    group_of,
     grow_plan,
     health_alerts,
     how_to_train,
     hurts,
     latest,
     measures_reading,
+    method_warning,
     next_day,
     personalize,
     review,
@@ -468,8 +478,8 @@ def proposal(data, button, day):
 
 def how_to_use():
     st.markdown("1. **Antes de treinar**, na aba Treino, toque em **Como estou hoje?** e conte se dormiu bem ou se algo dói. O treino se ajusta.\n"
-                "2. **Durante o treino**, escolha o exercício, informe repetições e peso e toque em **Salvar série**. O descanso começa a contar sozinho.\n"
-                "3. **Não sabe fazer?** Ligue **Ver vídeo da execução**, logo abaixo do exercício.\n"
+                "2. Toque em **Vamos treinar**. Em cada exercício, o vídeo já aparece: toque em **Ver agora** ou escolha outro.\n"
+                "3. Informe repetições e peso e toque em **Salvar série**. O descanso começa sozinho e o alarme avisa quando acabar.\n"
                 "4. **Aparelho ocupado?** Toque em **Trocar** e escolha um parecido.\n"
                 "5. **Meu dia:** peso, sono, dor e medidas. **Evolução:** seus gráficos. **Ficha:** seus treinos e a alimentação.\n\n"
                 "Dor no peito, falta de ar, tontura forte ou desmaio: pare e ligue 192 (SAMU).")
@@ -592,28 +602,55 @@ def how_i_am(checkin, day):
 
 
 def rest_timer(started, seconds):
-    """Cronômetro que começa sozinho quando uma série é salva. Roda no aparelho, sem falar com o servidor."""
-    st.iframe(TIMER.replace("START", str(int(started.timestamp() * 1000))).replace("SECONDS", str(int(seconds))), height=64)
+    """Cronômetro com alarme. Começa sozinho quando uma série é salva, ou pelo botão. Roda no aparelho, sem falar com o servidor."""
+    start = str(int(started.timestamp() * 1000)) if started else "0"
+    st.iframe(TIMER.replace("START", start).replace("SECONDS", str(int(seconds))), height=132)
 
 
 TIMER = """<style>
 :root{color-scheme:light dark}body{margin:0;font:600 16px system-ui,sans-serif;color:#12231e}
-#box{display:flex;align-items:center;gap:8px;height:60px}#time{font-size:26px;min-width:76px;font-variant-numeric:tabular-nums}
-#label{flex:1;font-weight:400;font-size:14px}button{font:inherit;font-size:14px;min-height:44px;padding:0 12px;border-radius:12px;
-border:1px solid #9bb0a5;background:transparent;color:inherit}.end #time{color:#17694a}
-@media(prefers-color-scheme:dark){body{color:#eef5ec}.end #time{color:#7fd6ab}}</style>
-<div id="box"><span id="time" role="timer"></span><span id="label">Descanso</span>
-<button id="more">+30 s</button><button id="again">Reiniciar</button></div>
+#top{display:flex;align-items:center;gap:12px;height:56px}#time{font-size:40px;font-variant-numeric:tabular-nums}
+#label{flex:1;font-weight:400;font-size:15px}#row{display:flex;gap:8px}button{flex:1;font:inherit;font-size:15px;min-height:48px;padding:0 8px;
+border-radius:12px;border:1px solid #9bb0a5;background:transparent;color:inherit}#main{background:#17694a;border-color:#17694a;color:#fff}
+.end #time{color:#17694a}.end #main{background:#b3261e;border-color:#b3261e}#sound{flex:none}
+@media(prefers-color-scheme:dark){body{color:#eef5ec}.end #time{color:#7fd6ab}}[hidden]{display:none!important}</style>
+<div id="box"><div id="top"><span id="time" role="timer"></span><span id="label" role="status"></span><button id="sound" hidden>Ligar som</button></div>
+<div id="row"><button id="main"></button><button id="again">Reiniciar</button><button id="more">+30 s</button></div></div>
 <script>
-const total=SECONDS*1000;let end=START+total;const box=document.getElementById("box");let rang=Date.now()>end;
-function draw(){const left=Math.max(0,Math.ceil((end-Date.now())/1000));
-document.getElementById("time").textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
-box.className=left?"":"end";document.getElementById("label").textContent=left?"Descanso":"Pode ir para a próxima";
-if(!left&&!rang){rang=true;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}}}
-document.getElementById("more").onclick=()=>{end=Math.max(end,Date.now())+30000;rang=false;draw()};
-document.getElementById("again").onclick=()=>{end=Date.now()+total;rang=false;draw()};
-draw();setInterval(draw,250);
+const $=(id)=>document.getElementById(id),total=SECONDS*1000,start=START;
+let end=start+total,left=total,mode=start&&Date.now()<end?"run":"idle",bell=null;
+let audio=null;try{audio=new AudioContext()}catch{}
+const quiet=()=>!audio||audio.state!=="running";
+function unlock(){if(audio&&quiet())audio.resume().then(draw).catch(()=>{})}
+function beep(){try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch{}
+if(quiet())return;for(const at of [0,.25,.5]){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+at;
+o.type="square";o.frequency.value=880;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);
+o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.2)}}
+function ring(){let times=0;hush();const go=()=>{beep();if(++times>=8)hush()};bell=setInterval(go,1200);go()}
+function hush(){clearInterval(bell);bell=null}
+function draw(){if(mode==="run"){left=Math.max(0,end-Date.now());if(!left){mode="end";ring()}}
+const s=Math.ceil(left/1000);$("time").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+$("box").className=mode==="end"?"end":"";
+$("label").textContent={idle:"Descanso",run:"Descansando…",pause:"Parado",end:"Pode ir para a próxima"}[mode];
+$("main").textContent={idle:"Iniciar",run:"Parar",pause:"Continuar",end:bell?"Desligar alarme":"Iniciar"}[mode];
+$("sound").hidden=!audio||!quiet()}
+function play(ms){hush();left=ms;end=Date.now()+ms;mode="run"}
+$("main").onclick=()=>{if(mode==="run"){left=Math.max(0,end-Date.now());mode="pause"}else if(mode==="pause")play(left);
+else if(mode==="end"&&bell){hush();mode="idle";left=total}else play(total);draw()};
+$("again").onclick=()=>{play(total);draw()};
+$("more").onclick=()=>{if(mode==="run"||mode==="pause"){left=(mode==="run"?Math.max(0,end-Date.now()):left)+30000;end=Date.now()+left}else play(30000);draw()};
+$("sound").onclick=()=>{unlock();beep()};document.addEventListener("pointerdown",unlock);
+if(audio)audio.onstatechange=draw;draw();setInterval(draw,250);
 </script>"""
+
+
+def rest(data, current):
+    """Quanto descansar e o cronômetro. Antes da primeira série, ele espera o toque em Iniciar."""
+    usual = REST.get((data["profile"] or {}).get("goal"), 120)
+    seconds = st.segmented_control("Descanso entre as séries", list(RESTS), default=usual, format_func=RESTS.get, required=True, key="rest-seconds")
+    started = datetime.fromisoformat(re.sub(r"\.\d+", "", current["completed_at"].replace("Z", "+00:00"))) if current else None
+    rest_timer(started, seconds)
+    st.caption("O alarme toca com a tela ligada e o app aberto. Se aparecer **Ligar som**, toque uma vez.")
 
 
 def finished(entries, data, day):
@@ -622,6 +659,68 @@ def finished(entries, data, day):
     st.success(f"**Treino concluído!** {result['exercises']} exercícios, {result['sets']} séries e {volume} kg no total.")
     if result["records"]:
         st.markdown(f"**Recorde de carga:** {', '.join(result['records'])}.")
+
+
+def video_card(data, exercise):
+    """O vídeo já vem oferecido. Se a pessoa não quiser, troca aqui mesmo e a escolha fica salva para o exercício."""
+    other, watching = f"other-{exercise}", f"watch-{exercise}"
+    automatic = (data["profile"] or {}).get("auto_videos") is not False
+    link, found = video(exercise, data["library"])
+    ready, has_ready = video(exercise, data["catalog"] if automatic else [])
+    mine = found and link not in {row["url"] for row in data["catalog"]} | set(VIDEOS.values())
+    saved = next((row for row in data["videos"] if row["name"].casefold() == exercise.casefold()), None)
+    with st.container(border=True):
+        if found and not st.session_state.get(other):
+            st.markdown(f"🎬 Este é o **vídeo que você salvou** para {exercise}." if mine else
+                        f"🎬 **Recomendamos o vídeo do {CHANNEL}** para {exercise}. Quer ver?")
+            if st.session_state.get(watching):
+                st.video(link)
+            with st.container(horizontal=True):
+                if st.button("Fechar vídeo" if st.session_state.get(watching) else "Ver agora", key=f"see-{exercise}", icon=":material/play_circle:"):
+                    st.session_state[watching] = not st.session_state.get(watching)
+                    st.rerun()
+                if st.button("Não, quero outro", key=f"no-{exercise}"):
+                    st.session_state[other] = True
+                    st.rerun()
+                if mine and saved and has_ready and st.button(f"Voltar ao do {CHANNEL}", key=f"back-{exercise}"):
+                    st.session_state.store.delete_video(saved["name"])
+                    done("Pronto. Voltei para o vídeo recomendado.")
+            return
+        st.markdown(f"🎬 **Escolha outro vídeo para {exercise}.** Ele fica salvo e já aparece na próxima vez." if found else
+                    f"🎬 **Ainda não há vídeo para {exercise}.** Escolha um; ele fica salvo para a próxima vez.")
+        with st.container(horizontal=True):
+            st.link_button("Pesquisar no YouTube", f"https://www.youtube.com/results?search_query={quote_plus('como fazer ' + exercise)}")
+            if automatic:
+                st.link_button(f"Pesquisar no canal do {CHANNEL}", f"{CHANNEL_URL}/search?query={quote_plus(exercise)}")
+        with st.form(f"replace-{exercise}"):
+            address = st.text_input("Cole o link do vídeo que você gostou", max_chars=300, placeholder="https://youtu.be/...")
+            listed = st.selectbox("Ou escolha um da lista pronta", data["library"], index=None, placeholder="Digite para procurar",
+                                  format_func=lambda v: v["name"])
+            if st.form_submit_button("Salvar para este exercício", type="primary", width="stretch"):
+                old = saved["name"] if saved else None
+                try:
+                    row = clean_video(exercise, group_of(exercise) or "Meus vídeos", address or (listed or {}).get("url", ""), data["videos"], old)
+                except ValueError as exc:
+                    st.error(str(exc))
+                else:
+                    st.session_state.store.save_video(row, old)
+                    st.session_state.pop(other, None)
+                    done("Vídeo salvo para este exercício.")
+        if found and st.button("← Voltar ao vídeo de antes", key=f"keep-{exercise}"):
+            st.session_state.pop(other, None)
+            st.rerun()
+
+
+def ready_to_start(items, chosen, day):
+    """Antes de começar: o que o treino trabalha e o que tem nele."""
+    works = focus(items, chosen)
+    if works:
+        st.markdown(f"**Hoje trabalha:** {works}.")
+    for item in items:
+        st.text(f"{item['exercise']} · {item['sets']} × {item['reps']}")
+    if st.button("Vamos treinar", type="primary", icon=":material/fitness_center:", width="stretch"):
+        st.session_state[f"started-{day}"] = True
+        st.rerun()
 
 
 def training(data, day):
@@ -655,6 +754,10 @@ def training(data, day):
         if not items:
             show_entries(current, entries)
             return
+
+    if items and not entries and not st.session_state.get(f"started-{day}"):
+        ready_to_start(items, chosen, day)
+        return
 
     register, extras = st.container(), st.container()  # registrar vem antes; troca e vídeo ficam logo abaixo
     counts = {}
@@ -701,13 +804,9 @@ def training(data, day):
     exercise = item["exercise"]
     tip = advise(data["workouts"], item, checkin, day)
     register.markdown(f"**{exercise}** · {tip['sets']} séries de {tip['reps']}  \n**{tip['title']}.** {tip['text']}")
+    with register:
+        video_card(data, exercise)
     with extras:
-        automatic = (data["profile"] or {}).get("auto_videos") is not False
-        link, chosen_video = video(exercise, data["library"], channel=automatic)
-        if not chosen_video:
-            st.link_button(f"Buscar no canal do {CHANNEL}" if automatic else "Buscar vídeo no YouTube", link)
-        elif st.toggle("Ver vídeo da execução", key=f"video-{exercise}"):
-            st.video(link)
         st.caption("Sugestão geral baseada nos seus registros. Não substitui um profissional.")
 
     last = next((e for e in reversed(entries) if e["exercise"] == exercise), None)
@@ -733,10 +832,8 @@ def training(data, day):
             st.session_state.store.save_workout(
                 row | {"date": day.isoformat(), "completed_at": now, "entries": [*entries, entry], "plan_day": plan_day})
             done("Série salva.")
-    if entries:
-        with register:
-            rest_timer(datetime.fromisoformat(re.sub(r"\.\d+", "", current["completed_at"].replace("Z", "+00:00"))),
-                       REST.get((data["profile"] or {}).get("goal"), 90))
+    with register:
+        rest(data, current)
     show_entries(current, entries)
 
 
@@ -1019,6 +1116,19 @@ def plan_page(data, day):
     if profile:
         with st.expander("Como treinar melhor"):
             show_tips(profile)
+    with st.expander("O que é e para que serve esta ficha"):
+        if plan["name"] in METHODS:
+            show_method(plan["name"])
+        else:
+            st.write("Esta ficha foi feita ou renomeada por você. Veja o que cada dia trabalha:")
+        for name in days(plan["items"]):
+            st.markdown(f"- **{name}:** {focus(plan['items'], name) or 'exercícios escolhidos por você'}")
+    with st.expander("Técnicas avançadas, explicadas"):
+        st.caption("Opcionais. Use só se já treina com regularidade, uma por treino e nunca com dor.")
+        for name, info in TECHNIQUES.items():
+            st.markdown(f"**{name}**")
+            explain(info)
+    if profile:
         with st.expander("Alimentação"):
             show_food(data, day)
 
@@ -1033,10 +1143,11 @@ def plan_page(data, day):
     st.caption("São regras gerais, não uma avaliação profissional. A decisão é sua.")
 
     with st.expander("Mudar mesmo assim" if verdict["answer"] == "no" else "Ver opções de treino"):
-        choices = {"Sugestão pelo meu perfil": None} | {name: name for name in TEMPLATES}
+        choices = {"Sugestão pelo meu perfil": None} | {name: name for name in ALL_TEMPLATES}
         if data["plans"][1:]:
             choices["Uma ficha que já usei"] = "old"
-        choice = st.radio("O que você quer usar?", list(choices))
+        choice = st.radio("O que você quer usar?", list(choices),
+                          format_func=lambda name: f"{name} · avançado" if name in ADVANCED else name)
         if choices[choice] is None:
             changed = interview(profile, "Atualizar perfil", data["checkins"])
             if changed:
@@ -1052,10 +1163,26 @@ def plan_page(data, day):
                 begin(data, old["name"], old["items"], old["id"])
                 done("Ficha trocada.")
         else:
-            show_items(TEMPLATES[choice])
-            if st.button("Usar este modelo", disabled=not medical_gate(data)):
-                begin(data, choice, TEMPLATES[choice])
+            show_method(choice)
+            allowed = medical_gate(data)
+            warning = method_warning(choice, profile, data["checkins"], day)
+            if warning:
+                (st.error if warning[0] == "stop" else st.warning)(warning[1])
+                allowed = allowed and warning[0] == "warn" and st.checkbox("Entendi o risco e quero usar mesmo assim", key=f"risk-{choice}")
+            if st.button("Usar este modelo", disabled=not allowed):
+                begin(data, choice, ALL_TEMPLATES[choice])
                 done("Ficha trocada. O treino de hoje já mudou.")
+            show_items(ALL_TEMPLATES[choice])
+
+
+def explain(info):
+    st.markdown(f"**O que é:** {info['what']}  \n**Para quem:** {info['who']}")
+    st.link_button(f"Ver {CHANNEL} explicando", f"{CHANNEL_URL}/search?query={quote_plus(info['search'])}")
+
+
+def show_method(name):
+    if name in METHODS:
+        explain(METHODS[name])
 
 
 # ---------- página ----------
@@ -1129,15 +1256,15 @@ try:
     with tabs[0]:
         if data["profile"] and data["profile"].get("limitation") and not conta.cleared(data["privacy"]):
             medical_reminder(data)
-        if not data["workouts"]:
-            with st.expander("Como usar o app", expanded=True):
-                how_to_use()
         remind = not demo and conta.needs_copy(data["workouts"], data["privacy"], day)
         started = any(w["date"] == day.isoformat() for w in data["workouts"])
         if remind and not started:
             copy_reminder(data)
         training(data, day)
         activities(data, day)
+        if not data["workouts"]:
+            with st.expander("Como usar o app", expanded=True):
+                how_to_use()
         if remind and started:  # no meio do treino, o aviso não disputa espaço com as séries
             copy_reminder(data)
     with tabs[1]:
