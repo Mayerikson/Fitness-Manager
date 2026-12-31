@@ -111,3 +111,29 @@ create policy "dono acessa os proprios videos" on public.videos
     for all to authenticated
     using ((select auth.uid()) = user_id)
     with check ((select auth.uid()) = user_id);
+
+-- Entrevista do primeiro acesso e atividades além da musculação (bicicleta, esteira...).
+alter table public.profiles drop constraint if exists profiles_goal_check;
+alter table public.profiles add constraint profiles_goal_check
+    check (goal in ('general','hypertrophy','strength','endurance','fat_loss'));
+alter table public.profiles add column if not exists months_off smallint not null default 0 check (months_off between 0 and 600);
+alter table public.profiles add column if not exists pain_areas text[] check (cardinality(pain_areas) <= 10);
+alter table public.profiles add column if not exists cardio text[] check (cardinality(cardio) <= 10);
+
+create table if not exists public.cardio (
+    user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+    id uuid not null,
+    date date not null,
+    kind text not null check (length(kind) between 1 and 40),
+    minutes smallint not null check (minutes between 1 and 600),
+    effort text not null default 'moderate' check (effort in ('light','moderate','hard')),
+    primary key (user_id, id)
+);
+alter table public.cardio enable row level security;
+revoke all on public.cardio from anon, authenticated;
+grant select, insert, update, delete on public.cardio to authenticated;
+drop policy if exists "dono acessa as proprias atividades" on public.cardio;
+create policy "dono acessa as proprias atividades" on public.cardio
+    for all to authenticated
+    using ((select auth.uid()) = user_id)
+    with check ((select auth.uid()) = user_id);

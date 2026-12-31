@@ -109,9 +109,11 @@ TEMPLATES = {
 }
 
 
-GOALS = {"hypertrophy": "Ganhar massa", "strength": "Ganhar força", "endurance": "Resistência muscular",
+GOALS = {"hypertrophy": "Ganhar massa", "strength": "Ganhar força", "fat_loss": "Perder peso", "endurance": "Resistência muscular",
          "general": "Saúde e condicionamento"}
 EXPERIENCE = {"new": "Estou começando", "returning": "Estou voltando depois de uma pausa", "regular": "Já treino com regularidade"}
+CARDIO = ["Bicicleta", "Esteira", "Caminhada", "Corrida", "Elíptico", "Escada", "Natação"]
+EFFORT = {"light": "Leve", "moderate": "Moderado", "hard": "Forte"}
 
 
 def personalize(profile: dict) -> tuple[str, list[dict], list[str]]:
@@ -139,12 +141,62 @@ def personalize(profile: dict) -> tuple[str, list[dict], list[str]]:
         reasons.append(reason)
     elif profile["goal"] == "strength":
         reasons.append("Antes de buscar cargas altas, firme a técnica com 8 a 12 repetições.")
+    if profile["goal"] == "fat_loss":
+        reasons.append("Para perder peso, a musculação ajuda a manter os músculos. O que mais pesa é a alimentação, "
+                       "e bicicleta ou esteira depois do treino somam.")
+    areas = {"pain_areas": profile.get("pain_areas") or []}
+    safe = [item for item in items if not hurts(item["exercise"], areas)]
+    if safe and len(safe) < len(items):
+        items = safe
+        reasons.append(f"Tirei o que costuma exigir: {', '.join(areas['pain_areas']).lower()}. "
+                       "Quando um profissional liberar, refaça a entrevista na aba Ficha e esses exercícios voltam.")
     if profile["minutes"] < 45:
         items = [item for day in days(items) for item in [i for i in items if i["day"] == day][:4]]
         reasons.append("Até 4 exercícios por dia, para caber no seu tempo.")
-    if profile.get("limitation"):
+    if profile.get("limitation") or areas["pain_areas"]:
         reasons.append("Você informou dor ou lesão. Mostre esta ficha a um profissional antes de começar.")
     return name, items, reasons
+
+
+def how_to_train(profile: dict) -> list[tuple[str, str]]:
+    """Técnicas para treinar melhor, conforme a entrevista."""
+    months, goal, experience = profile.get("months_off") or 0, profile["goal"], profile["experience"]
+    tips = []
+    if experience == "returning":
+        away = f"Você ficou {months} {'mês' if months == 1 else 'meses'} sem treinar. " if months else ""
+        tips.append(("Primeiras 2 semanas", f"{away}Não tente voltar com as cargas antigas. Use pesos leves, que deixem 4 ou mais repetições "
+                                            "sobrando. Dor muscular nos primeiros dias é comum; dor na articulação, não."))
+    elif experience == "new":
+        tips.append(("Primeiras semanas", "O foco é aprender o movimento. Use pesos leves, que deixem 4 ou mais repetições sobrando, "
+                                          "e peça para alguém da academia conferir sua postura."))
+    tips += [
+        ("Aquecimento", "Antes do primeiro exercício, faça 1 ou 2 séries dele com cerca de metade do peso."),
+        ("Execução", "Desça o peso devagar, em 2 a 3 segundos, sem balançar o corpo. Vá até onde consegue sem dor."),
+        ("Descanso", {"strength": "2 a 4 minutos entre as séries dos exercícios principais, para manter a força.",
+                      "endurance": "Cerca de 1 minuto entre as séries."}.get(goal, "1 a 2 minutos entre as séries; um pouco mais nas pernas.")),
+        ("Quando subir a carga", "Quando completar todas as repetições em todas as séries, com 3 sobrando, em dois treinos seguidos. "
+                                 "Suba o menor peso disponível. O app avisa."),
+    ]
+    if experience == "regular":
+        tips.append(("Técnicas avançadas", "Drop-set e similares são opcionais. Se usar, só na última série de um exercício simples, "
+                                           "como rosca ou extensora, e não em todo treino."))
+    else:
+        tips.append(("Técnicas avançadas", "Deixe drop-set e treino até a falha para depois. Agora, constância e boa execução rendem mais."))
+    kinds = profile.get("cardio") or []
+    choice = f" Você gosta de {' e '.join(kinds).lower()}: comece por aí." if kinds else ""
+    start = "Comece com 10 a 20 minutos leves" if experience != "regular" else "Faça 20 a 30 minutos"
+    tips.append(("Bicicleta ou esteira", f"{start}, de preferência depois da musculação ou em outro dia.{choice}"))
+    return tips
+
+
+def cardio_week(rows: list[dict], today: date) -> str:
+    """Quanto de atividade aeróbica nos últimos 7 dias, com a referência geral da OMS para adultos."""
+    since = (today - timedelta(days=6)).isoformat()
+    total = sum(row["minutes"] for row in rows if row["date"] >= since)
+    goal = "A OMS recomenda pelo menos 150 minutos moderados por semana para adultos"
+    if total >= 150:
+        return f"Últimos 7 dias: {total} minutos. {goal}. Boa!"
+    return f"Últimos 7 dias: {total} minutos. {goal}. Chegue lá aos poucos."
 
 
 def body_fat(profile: dict | None, row: dict) -> float | None:
@@ -425,7 +477,8 @@ def review(workouts: list[dict], checkins: list[dict], items: list[dict], today:
     return notes
 
 
-def ai_summary(workouts: list[dict], checkins: list[dict], plan: dict | None, today: date, profile: dict | None = None) -> str:
+def ai_summary(workouts: list[dict], checkins: list[dict], plan: dict | None, today: date, profile: dict | None = None,
+               cardio: list[dict] = ()) -> str:
     """Texto pronto para colar em uma IA, com as últimas quatro semanas."""
     since = (today - timedelta(days=28)).isoformat()
     data = {
@@ -433,6 +486,7 @@ def ai_summary(workouts: list[dict], checkins: list[dict], plan: dict | None, to
         "ficha": {"nome": plan["name"], "inicio": (plan.get("started_at") or plan["used_at"])[:10], "itens": plan["items"]} if plan else None,
         "treinos": [{"data": w["date"], "dia": w.get("plan_day"), "series": w["entries"]}
                     for w in workouts if w["date"] >= since],
+        "cardio": [{key: c[key] for key in ("date", "kind", "minutes", "effort")} for c in cardio if c["date"] >= since],
         "como_me_senti": [c for c in checkins if c["date"] >= since],
     }
     return ("Analise meu treino das últimas 4 semanas. Diga primeiro se é hora de mudar a ficha e por quê; depois, sugira ajustes.\n"

@@ -59,8 +59,13 @@ class CloudPanelTests(unittest.TestCase):
         self.assertFalse(app.metric)
         app.button[0].click().run()
         self.assertFalse(app.exception)
-        self.assertEqual(len(app.metric), 3)
+        self.assertEqual(len(app.metric), 4)
         self.assertIn("fictícios", app.warning[0].value)
+        next(b for b in app.button if b.label == "Salvar atividade").click().run()
+        self.assertFalse(app.exception)
+        self.assertTrue([t for t in app.text if t.value == "Bicicleta · 30 min · moderado"])
+        next(b for b in app.button if b.label == "Apagar").click().run()
+        self.assertFalse([t for t in app.text if "Bicicleta · 30" in t.value])
 
 
 if __name__ == "__main__":
