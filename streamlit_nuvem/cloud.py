@@ -20,6 +20,22 @@ class SignedOut(CloudError):
     pass
 
 
+class WrongCode(CloudError):
+    pass
+
+
+# Colunas que entram na cópia dos dados e voltam na restauração.
+TABLES = {
+    "profile": "sex,height_cm,goal,experience,days_per_week,minutes,limitation,months_off,pain_areas,cardio",
+    "workouts": "id,date,started_at,completed_at,entries,plan_day",
+    "checkins": "date,feeling,sleep_hours,weight_kg,pain,pain_areas,alert,note,waist_cm,neck_cm,hip_cm",
+    "plans": "id,name,items,used_at,started_at",
+    "cardio": "id,date,kind,minutes,effort",
+    "videos": "name,muscle,url",
+}
+KEYS = {"profile": "", "workouts": "id", "checkins": "date", "plans": "id", "cardio": "id", "videos": "name"}
+
+
 def is_public_key(key: str) -> bool:
     if key.startswith("sb_secret_"):
         return False
@@ -28,6 +44,14 @@ def is_public_key(key: str) -> bool:
         return json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))).get("role") != "service_role"
     except (IndexError, ValueError, AttributeError):
         return True
+
+
+def _claim(token: str, name: str):
+    try:
+        body = token.split(".")[1]
+        return json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))).get(name)
+    except (IndexError, ValueError, AttributeError):
+        return None
 
 
 class Cloud:
@@ -65,7 +89,90 @@ class Cloud:
         data = response.json()
         self._access, self._refresh = data["access_token"], data["refresh_token"]
         self._expires = time.time() + data["expires_in"]
-        self.email = (data.get("user") or {}).get("email") or self.email
+        user = data.get("user") or {}
+        self.email = user.get("email") or self.email
+        self.factor = next((f["id"] for f in user.get("factors") or [] if f.get("status") == "verified"), None)
+
+    @property
+    def needs_code(self) -> bool:
+        """A conta tem a segunda etapa ligada e esta sessão ainda não passou por ela."""
+        return bool(self.factor) and _claim(self._access, "aal") != "aal2"
+
+    def _auth(self, method: str, path: str, **options):
+        if time.time() > self._expires - 60:
+            self._renew()
+        return self._send(method, f"/auth/v1/{path}", headers={"apikey": self.key, "Authorization": f"Bearer {self._access}"}, **options)
+
+    def verify_code(self, code: str, factor: str | None = None) -> None:
+        """Confere o código do autenticador e troca a sessão por uma completa."""
+        factor = factor or self.factor
+        code = re.sub(r"\D", "", code)
+        if len(code) != 6:
+            raise WrongCode("Digite os 6 números do aplicativo autenticador.")
+        challenge = self._auth("POST", f"factors/{factor}/challenge")
+        response = self._auth("POST", f"factors/{factor}/verify", json={"challenge_id": challenge.json().get("id"), "code": code}) \
+            if challenge.ok else challenge
+        if not response.ok:
+            raise WrongCode("Código incorreto ou vencido. Confira o relógio do celular e tente o próximo código.")
+        data = response.json()
+        self._access, self._refresh = data["access_token"], data["refresh_token"]
+        self._expires = time.time() + data["expires_in"]
+        self.factor = factor
+
+    def start_factor(self) -> dict:
+        """Cria a segunda etapa, que só passa a valer depois de verify_code."""
+        user = self._auth("GET", "user")
+        for old in (user.json().get("factors") or []) if user.ok else []:
+            if old.get("status") != "verified":
+                self._auth("DELETE", f"factors/{old['id']}")
+        response = self._auth("POST", "factors", json={"factor_type": "totp", "friendly_name": f"Autenticador {int(time.time())}",
+                                                       "issuer": "Fitness Manager"})
+        if not response.ok:
+            raise CloudError("Não foi possível ligar a segunda etapa. Confira se ela está permitida no Supabase.")
+        data = response.json()
+        return {"id": data["id"], "qr": data["totp"]["qr_code"], "secret": data["totp"]["secret"]}
+
+    def remove_factor(self) -> None:
+        if not self._auth("DELETE", f"factors/{self.factor}").ok:
+            raise CloudError("Não foi possível desligar a segunda etapa. Saia, entre de novo e repita.")
+        self.factor = None
+        self._renew()
+
+    def check_password(self, password: str) -> bool:
+        """Confere a senha sem mexer na sessão atual; a sessão criada para isso é encerrada."""
+        response = self._send("POST", "/auth/v1/token?grant_type=password", json={"email": self.email, "password": password},
+                              headers={"apikey": self.key})
+        if response.ok:
+            self._send("POST", "/auth/v1/logout?scope=local",
+                       headers={"apikey": self.key, "Authorization": f"Bearer {response.json()['access_token']}"})
+        return response.ok
+
+    def change_password(self, password: str) -> None:
+        if not self._auth("PUT", "user", json={"password": password}).ok:
+            raise CloudError("O serviço de login recusou a senha nova. Use uma mais longa e diferente da atual.")
+
+    def sign_out_others(self) -> None:
+        if not self._auth("POST", "logout?scope=others").ok:
+            raise CloudError("Não foi possível encerrar as outras sessões. Tente de novo.")
+
+    def privacy(self) -> list[dict]:
+        return self._rows("privacy_events", "kind,version,created_at", "created_at.desc")
+
+    def record(self, kind: str, version: str) -> None:
+        self._table("POST", "privacy_events", json={"kind": kind, "version": version}, headers={"Prefer": "return=minimal"})
+
+    def restore(self, tables: dict[str, list[dict]]) -> None:
+        for name, rows in tables.items():
+            for start in range(0, len(rows), 200):
+                self._save("profiles" if name == "profile" else name, KEYS[name], rows[start:start + 200])
+
+    def erase(self) -> None:
+        """Apaga todos os registros e mantém a conta. O banco limita o alcance às linhas da própria pessoa."""
+        for name in TABLES:
+            self._table("DELETE", "profiles" if name == "profile" else name, params={"user_id": "not.is.null"})
+
+    def delete_account(self) -> None:
+        self._table("POST", "rpc/delete_my_account", json={})
 
     def _renew(self) -> None:
         self._authenticate("refresh_token", {"refresh_token": self._refresh}, "Sua sessão expirou. Entre de novo.")
@@ -92,28 +199,28 @@ class Cloud:
             if len(page) < PAGE:
                 return rows
 
-    def _save(self, name: str, key: str, row: dict) -> None:
+    def _save(self, name: str, key: str, row: dict | list[dict]) -> None:
         self._table("POST", name, params={"on_conflict": f"user_id,{key}".rstrip(",")}, json=row,
                     headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
 
     def workouts(self) -> list[dict]:
-        return self._rows("workouts", "id,date,started_at,completed_at,entries,plan_day", "date.desc,started_at.desc")
+        return self._rows("workouts", TABLES["workouts"], "date.desc,started_at.desc")
 
     def checkins(self) -> list[dict]:
-        return self._rows("checkins", "date,feeling,sleep_hours,weight_kg,pain,pain_areas,alert,note,waist_cm,neck_cm,hip_cm", "date.desc")
+        return self._rows("checkins", TABLES["checkins"], "date.desc")
 
     def plans(self) -> list[dict]:
-        return self._rows("plans", "id,name,items,used_at,started_at", "used_at.desc")
+        return self._rows("plans", TABLES["plans"], "used_at.desc")
 
     def profile(self) -> dict | None:
-        rows = self._rows("profiles", "sex,height_cm,goal,experience,days_per_week,minutes,limitation,months_off,pain_areas,cardio", "user_id")
+        rows = self._rows("profiles", TABLES["profile"], "user_id")
         return rows[0] if rows else None
 
     def videos(self) -> list[dict]:
-        return self._rows("videos", "name,muscle,url", "muscle,name")
+        return self._rows("videos", TABLES["videos"], "muscle,name")
 
     def cardio(self) -> list[dict]:
-        return self._rows("cardio", "id,date,kind,minutes,effort", "date.desc,id")
+        return self._rows("cardio", TABLES["cardio"], "date.desc,id")
 
     def save_cardio(self, row: dict) -> None:
         self._save("cardio", "id", row)
@@ -176,6 +283,9 @@ class Demo:
     def profile(self):
         return self._profile
 
+    def privacy(self):
+        return []
+
     def videos(self):
         from coach import VIDEOS
         return [{"name": name, "muscle": "Exemplos", "url": url} for name, url in VIDEOS.items()]
@@ -206,6 +316,38 @@ class Demo:
 
     def sign_out(self):
         pass
+
+
+def backup(data: dict, now: datetime) -> str:
+    """Cópia de tudo o que a conta guarda, para a pessoa levar ou restaurar."""
+    tables = {name: data[name] for name in TABLES} | {"profile": [data["profile"]] if data["profile"] else []}
+    return json.dumps({"format": "fitness-manager-conta", "version": 1, "exported_at": now.isoformat(), "tables": tables,
+                       "autorizacoes": data.get("privacy", [])}, ensure_ascii=False, indent=1)
+
+
+def read_backup(raw: bytes) -> dict[str, list[dict]]:
+    """Lê uma cópia e devolve só as colunas conhecidas. O banco ainda confere cada valor."""
+    if len(raw) > 20_000_000:
+        raise CloudError("O arquivo é grande demais.")
+    try:
+        document = json.loads(raw)
+        if document["format"] != "fitness-manager-conta" or document["version"] != 1:
+            raise ValueError
+        tables = {}
+        for name, columns in TABLES.items():
+            known, rows = columns.split(","), document["tables"].get(name, [])
+            tables[name] = [{column: row.get(column) for column in known} for row in rows]
+            if KEYS[name] and any(not row[KEYS[name]] for row in tables[name]):
+                raise ValueError
+        for row in tables["checkins"]:
+            row["alert"] = bool(row["alert"])
+        for row in tables["profile"]:
+            row["months_off"] = row["months_off"] or 0
+        for row in tables["cardio"]:
+            row["effort"] = row["effort"] or "moderate"
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise CloudError("Este arquivo não é uma cópia completa do Fitness Manager.") from exc
+    return tables
 
 
 def exercises(workouts: list[dict]) -> list[str]:

@@ -492,8 +492,19 @@ field("sync-form").onsubmit = async (event) => {
     const button = field("sync-in");
     button.disabled = true;
     try {
-        await cloud.signIn(field("sync-email").value.trim(), field("sync-password").value);
-        field("sync-password").value = "";
+        const row = field("sync-code-row");
+        if (row.hidden) {
+            if (!await cloud.signIn(field("sync-email").value.trim(), field("sync-password").value)) {
+                row.hidden = false;
+                field("sync-code").focus();
+                showSync("Digite o código do autenticador para terminar de entrar.");
+                return;
+            }
+        } else {
+            await cloud.verifyCode(field("sync-code").value.trim());
+            row.hidden = true;
+        }
+        field("sync-code").value = field("sync-password").value = "";
         await sync({download: true});
     } catch (error) {
         showSync(error instanceof GymError ? error.message : "Não foi possível entrar neste navegador.");

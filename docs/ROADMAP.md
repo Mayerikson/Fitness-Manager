@@ -1,50 +1,44 @@
 # Roadmap
 
-Status on 5.1.0-beta.10: set logging, workout completion, rest timer, custom exercise list and offline use are implemented in `academia_offline/`. Verified videos, ranked substitutions, and the Today and Progress screens are not. Next step: use the app in real workouts for 3 to 4 weeks before adding features.
+Atualizado na 5.1.0-beta.22, em 30/12/2026. O histórico do que já saiu está em `CHANGELOG.md`.
 
-## Beta 1 - Personal reliability
-- Stabilize the modular SQLite CLI and schema migration path.
-- Expand backup, encryption, restore, and retention tests.
-- Validate the first agent host end to end.
-- Validate the exercise catalog privately against the user's course files.
-- Test one supported local agent end to end.
+Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o treino, depois o resto. Não construir para muitos usuários antes de o app ser útil para um.
 
-## Beta 2 - Gym mode
-- Mobile-first workout screen.
-- Exercise demonstrations and safety cues.
-- Three to four ranked substitutions where genuinely equivalent.
-- Rest timer, set logging, and workout completion.
-- Offline access to previously cached plans and authorized media.
+## Feito
 
-## Beta 3 - Adaptive planning
-- Weekly progress review.
-- Training progression and deload criteria.
-- Nutrition flexibility and event handling.
-- Walking/running progression capped at 15 km.
-- Explainable and user-approved plan changes.
+- Registro de treino, ficha, dia, evolução, cardio e vídeos em um app, com um login.
+- Entrevista inicial por voz ou texto; as regras decidem o treino e explicam o motivo.
+- Autorização separada para saúde e IA, política de privacidade, cópia completa, restauração e exclusão da conta.
+- Segunda etapa no login, exigida pelo banco; sair dos outros aparelhos; troca de senha.
+- Tela de treino com progresso, cronômetro e resumo; modo escuro.
 
-## Beta 4 - PWA
-- Apply the optional UI/UX Pro Max design intelligence and establish a project-owned design system.
-- Installable responsive web application.
-- Offline-first UI and local persistence.
-- Safe import/export and backup status.
+## Agora: uso real (3 a 4 semanas)
 
-## Beta 5 - Multi-user product research
-- Threat model and privacy impact assessment.
-- Authentication, authorization, tenant isolation, deletion/export.
-- Cloud synchronization and conflict resolution.
-- Pricing and sustainability research.
+- [ ] Fazer ao menos 10 treinos reais no celular e anotar o que atrapalha.
+- [ ] Ligar a segunda etapa e baixar a primeira cópia dos dados.
+- [ ] Usar chave paga do Gemini, com limite de gasto, porque os relatos têm dados de saúde.
+- [ ] Testar em iPhone (Safari): microfone, cronômetro e login lembrado.
 
-Do not build multi-user cloud infrastructure or monetization before the single-user beta proves useful and reliable.
+## Depois: antes da segunda pessoa usar
 
+- [ ] Plano pago do Supabase, com cópia diária automática.
+- [ ] "Esqueci minha senha" por e-mail. Depende de configurar no Supabase o endereço de retorno e um serviço de e-mail próprio.
+- [ ] Contato oficial do responsável pelos dados em `[privacidade]`, nos Secrets.
+- [ ] Revisão da política e da transferência internacional de dados por um advogado.
+- [ ] Revisão das regras de treino por um profissional de educação física.
+- [ ] Plano de resposta a incidente: quem avisa, em quanto tempo e como.
+- [ ] Cadastro aberto, com confirmação de e-mail e limite de uso da IA por pessoa.
+- [ ] Autorização por escrito para listas de vídeos de terceiros, ou vídeos próprios.
 
-## 5.1 — Multimodal input
-- Text and audio are equal input modes, both requiring preview and confirmation.
-- Telegram voice transcription is implemented as an optional local adapter.
-- Browser microphone capture and an authenticated local API are specified but not yet implemented.
-- No cloud transcription or paid LLM is required for routine supported registrations.
+## Mais adiante: produto
 
+- [ ] Teste gratuito com 10 pessoas; medir quantas continuam depois de 1 mês.
+- [ ] Só se 5 ou mais continuarem: testar preço e avaliar um app nativo para iPhone e Android.
+- [ ] Ficha que aumenta séries aos poucos para quem está voltando.
+- [ ] Lembretes de treino, com opção de desligar.
 
-## Exercise catalogue
+## Não fazer por enquanto
 
-Before enabling automatic substitutions, implement and validate the typed data contract in `docs/EXERCISE-DATA-MODEL.md`. The current substitution workflow is guidance, not a complete biomechanical equivalence engine.
+- Módulo de dieta com metas de calorias.
+- IA decidindo carga ou treino sozinha.
+- Anúncios ou venda de dados.

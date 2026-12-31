@@ -53,6 +53,40 @@ class CloudPanelTests(unittest.TestCase):
             again = import_workouts(db, self.cloud.export_document(panel).encode())
         self.assertEqual((again.duplicates, again.rejected), (2, []))
 
+    def test_backup_restores_only_known_columns(self):
+        from datetime import datetime, timezone
+        data = {"profile": {"goal": "strength"}, "workouts": [], "plans": [], "videos": [], "privacy": [{"kind": "export"}],
+                "checkins": [{"date": "2026-12-30", "feeling": 4}],
+                "cardio": [{"id": "x", "date": "2026-12-30", "kind": "Esteira", "minutes": 30, "effort": "hard"}]}
+        document = json.loads(self.cloud.backup(data, datetime(2026, 12, 30, tzinfo=timezone.utc)))
+        document["tables"]["cardio"][0]["user_id"] = "outra-pessoa"
+        tables = self.cloud.read_backup(json.dumps(document).encode())
+        self.assertNotIn("user_id", tables["cardio"][0])
+        self.assertEqual((tables["cardio"][0]["minutes"], tables["checkins"][0]["feeling"], tables["profile"][0]["goal"]), (30, 4, "strength"))
+        for bad in (b"[]", b"{", b'{"format":"outro","version":1}', b'{"format":"fitness-manager-conta","version":1,"tables":{"cardio":[{}]}}'):
+            with self.assertRaises(self.cloud.CloudError):
+                self.cloud.read_backup(bad)
+
+    def test_second_step_is_required_until_the_session_has_it(self):
+        import base64
+        store = self.cloud.Cloud.__new__(self.cloud.Cloud)
+        for level, factor, expected in (("aal1", "f", True), ("aal2", "f", False), ("aal1", None, False)):
+            body = base64.urlsafe_b64encode(json.dumps({"aal": level}).encode()).decode().rstrip("=")
+            store.factor, store._access = factor, f"h.{body}.s"
+            self.assertEqual(store.needs_code, expected)
+        store.factor, store._access = "f", "ilegivel"
+        self.assertTrue(store.needs_code)  # na dúvida, pede o código
+
+    def test_ai_needs_the_latest_permission_of_this_version(self):
+        import conta
+        yes, no = ({"kind": kind, "version": conta.POLICY} for kind in ("ai_consent", "ai_revoked"))
+        self.assertTrue(conta.ai_allowed([yes, no]))
+        self.assertFalse(conta.ai_allowed([no, yes]))
+        self.assertFalse(conta.ai_allowed([]))
+        self.assertFalse(conta.ai_allowed([yes | {"version": "0"}]))
+        self.assertFalse(conta.accepted([yes]))
+        self.assertNotIn("{contact}", conta.policy_text())
+
     def test_demo_opens_without_configuration(self):
         from streamlit.testing.v1 import AppTest
         app = AppTest.from_file(str(ROOT / "streamlit_nuvem" / "app.py"), default_timeout=30).run()

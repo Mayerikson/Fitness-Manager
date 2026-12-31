@@ -1,5 +1,5 @@
 const cachePrefix = `fitness-manager-academia:${self.registration.scope}:`;
-const cacheName = `${cachePrefix}v7`;
+const cacheName = `${cachePrefix}v8`;
 const shell = ["./index.html", "./core.js", "./config.js", "./sync.js", "./evolution.js", "./app.js", "./style.css", "./manifest.webmanifest",
     "./icon-192.png", "./icon-512.png"];
 

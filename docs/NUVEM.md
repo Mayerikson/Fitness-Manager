@@ -68,6 +68,19 @@ Esta chave é **secreta**: fica só nos Secrets, nunca no GitHub nem em conversa
 
 Abra o painel em uma janela anônima. Sem sua senha, só a demonstração deve funcionar.
 
+## Proteja a sua conta
+
+No app, abra **Menu → Conta e privacidade**:
+
+1. **Ligar a segunda etapa** e confirmar com um autenticador. Se perder o celular, remova o fator em **Authentication → Users**, no painel do Supabase.
+2. **Baixar todos os meus dados** uma vez por mês. O plano gratuito não faz cópia automática.
+3. Para mostrar um contato na política de privacidade, acrescente nos Secrets:
+
+   ```toml
+   [privacidade]
+   contato = "SEU_CONTATO"
+   ```
+
 ## Bom saber
 
 - **Projeto pausado:** no plano gratuito, o Supabase pausa o projeto depois de uma semana com pouca atividade. Reative no painel do Supabase. Enquanto isso, os treinos ficam no celular e são enviados depois.

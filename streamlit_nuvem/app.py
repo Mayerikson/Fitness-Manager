@@ -27,13 +27,14 @@ def drop_stale_modules():
     else:
         stale = known != version
     if stale:
-        for name in [name for name in sys.modules if name in ("cloud", "coach", "ia") or name.split(".")[0] == "fitness_manager"]:
+        for name in [name for name in sys.modules if name in {file.stem for file in files if file.name != "app.py"} or name.split(".")[0] == "fitness_manager"]:
             del sys.modules[name]
 
 
 drop_stale_modules()
 
 import altair as alt
+import conta
 import ia
 import streamlit as st
 from cloud import Cloud, CloudError, Demo, SignedOut, describe, exercises, export_document, load_history, weekly_counts
@@ -45,6 +46,7 @@ from coach import (
     FEELINGS,
     GOALS,
     PAIN_AREAS,
+    REST,
     TEMPLATES,
     adapt_day,
     advise,
@@ -63,10 +65,12 @@ from coach import (
     review,
     should_change,
     video,
+    workout_summary,
 )
 
 OFFLINE_APP = "https://mayerikson.github.io/Fitness-Manager/"
 COLOR = "#168a5a"
+ICON = Path(__file__).resolve().parents[1] / "academia_offline" / "icon-192.png"
 COOKIE = "fitness_manager_sessao"
 QUICK = {"Estou bem": 4, "Normal": 3, "Dormi mal": 2, "Cansado": 2, "Exausto": 1, "Com dor": None}
 EMPTY_DAY = {"sleep_hours": None, "weight_kg": None, "pain": False, "pain_areas": [], "alert": False, "note": None,
@@ -88,7 +92,7 @@ def write_cookie(token):
     """Guarda a sessão (nunca a senha) neste navegador, ou apaga quando token é vazio."""
     if token and not re.fullmatch(r"[A-Za-z0-9._-]{1,200}", token):
         return
-    age = 60 * 60 * 24 * 60 if token else 0
+    age = 60 * 60 * 24 * 30 if token else 0
     st.html("<script>document.cookie = " + json.dumps(f"{COOKIE}={token}; path=/; max-age={age}; SameSite=Strict")
             + " + (location.protocol === 'https:' ? '; Secure' : '');</script>", unsafe_allow_javascript=True)
 
@@ -100,16 +104,33 @@ def forget(message=None):
     st.session_state.message = message
 
 
+def enter(store, remember):
+    """Abre o app, ou pede o código quando a conta tem a segunda etapa."""
+    st.session_state.clear()
+    st.session_state["waiting_code" if store.needs_code else "store"] = store
+    st.session_state.remember = remember
+    st.rerun()
+
+
+def leave(message=None):
+    for name in ("store", "waiting_code"):
+        if name in st.session_state:
+            st.session_state[name].sign_out()
+    forget(message)
+    st.rerun()
+
+
 def login():
     st.title("Fitness Manager")
+    if "waiting_code" in st.session_state:
+        conta.code_screen(st.session_state.waiting_code, lambda: enter(st.session_state.waiting_code, st.session_state.remember), leave)
+        return
     config = settings()
     if config and not st.session_state.get("signed_out"):
         token = st.context.cookies.get(COOKIE)
         if token:
             try:
-                st.session_state.store = Cloud(*config, refresh=token)
-                st.session_state.remember = True
-                st.rerun()
+                enter(Cloud(*config, refresh=token), True)
             except SignedOut:
                 st.session_state.signed_out = True
             except CloudError as exc:
@@ -134,10 +155,7 @@ def login():
             except CloudError as exc:
                 st.error(str(exc))
             else:
-                st.session_state.clear()
-                st.session_state.store = store
-                st.session_state.remember = remember
-                st.rerun()
+                enter(store, remember)
     else:
         st.info("O banco online ainda não foi configurado.")
     if st.button("Ver demonstração com dados fictícios"):
@@ -156,8 +174,15 @@ def load():
     if "data" not in st.session_state:
         store = st.session_state.store
         st.session_state.data = {"workouts": store.workouts(), "checkins": store.checkins(), "plans": store.plans(),
-                                 "profile": store.profile(), "cardio": store.cardio(), "videos": store.videos()}
+                                 "profile": store.profile(), "cardio": store.cardio(), "videos": store.videos(), "privacy": store.privacy()}
     return st.session_state.data
+
+
+def ai_on():
+    """A IA só funciona com chave configurada e autorização da pessoa."""
+    if isinstance(st.session_state.store, Demo) or not conta.ai_allowed(load()["privacy"]):
+        return None
+    return ia_settings()
 
 
 def done(message):
@@ -189,6 +214,10 @@ def spoken(label, name):
     if again:
         new_recording()
     return audio.getvalue() if send else None
+
+
+def recorded(name):
+    return st.session_state.get(f"voice-{name}-{st.session_state.get('voice', 0)}") is not None
 
 
 def new_recording():
@@ -230,7 +259,7 @@ ASKED = {"experience": "se está começando, voltando ou treinando", "goal": "o 
 
 def interview(profile, label):
     """Entrevista: a pessoa conta, a IA preenche, e as perguntas mostram só o que falta conferir."""
-    config = None if isinstance(st.session_state.store, Demo) else ia_settings()
+    config = ai_on()
     heard = st.session_state.get("interview")
     if config and heard is None:
         voice = spoken("Toque no microfone e me conte sobre você e a academia", "story")
@@ -240,7 +269,7 @@ def interview(profile, label):
             text = st.text_area("Ou escreva", st.session_state.get("draft_story", ""), max_chars=ia.MAX_STORY, height=110,
                                 placeholder="Exemplo: fiquei 3 meses parado e quero perder peso. Posso ir 4 vezes por semana, "
                                             "1 hora por dia. Meu joelho incomoda às vezes. Gosto de bicicleta.")
-            send = st.form_submit_button("Continuar", type="primary", width="stretch")
+            send = st.form_submit_button("Continuar", type="secondary" if recorded("story") else "primary", width="stretch")
             skip = st.form_submit_button("Prefiro responder às perguntas", width="stretch")
         st.caption("A gravação ou o texto vai para o Google Gemini, para ser entendido. O app não guarda o áudio. Evite nome e dados pessoais.")
         if skip:
@@ -331,108 +360,156 @@ def welcome(data):
 
 # ---------- conte como você está ----------
 
-def tell(checkin, day):
-    """Texto livre: a IA entende, a pessoa confere, e só então o dia é salvo."""
-    config = ia_settings()
-    if not config or isinstance(st.session_state.store, Demo):
-        return
+def confirm_tell(checkin, day):
+    """O que a IA entendeu. Só salva depois que a pessoa confirma."""
     understood = st.session_state.get("understood")
-    if understood:
-        with st.container(border=True):
-            st.markdown("**Foi isso que entendi?**")
-            if understood.get("spoken"):
-                st.caption(f"Ouvi: “{understood['note']}”")
-            if understood["feeling"] is not None:
-                st.markdown(f"- Como está: {FEELINGS[understood['feeling']]}")
-            if understood["sleep_hours"] is not None:
-                st.markdown(f"- Sono: {understood['sleep_hours']:g} h".replace(".", ","))
-            if understood["pain_areas"]:
-                st.markdown(f"- Dor: {', '.join(understood['pain_areas'])}")
-            elif understood["pain"] and not understood["alert"]:
-                st.markdown("- Dor ou sintoma em outro lugar")
-            if understood["alert"]:
-                st.markdown("- **Sinal de alerta**: dor no peito, falta de ar, desmaio ou tontura forte")
-            for activity in understood["activities"]:
-                st.markdown(f"- Atividade feita: {activity['kind']}, {activity['minutes']} min")
-            nothing = (understood["feeling"] is None and understood["sleep_hours"] is None and not understood["pain"])
-            if nothing and not understood["activities"]:
-                st.markdown("- Nada sobre cansaço, sono, dor ou atividade")
-            with st.container(horizontal=True):
-                yes, no = st.button("Sim, salvar", type="primary", disabled=nothing and not understood["activities"]), st.button("← Voltar e contar de novo")
-        if yes:
-            st.session_state.pop("understood")
-            understood.pop("spoken", None)
-            st.session_state.pop("draft_day", None)
-            saved = {key: value for key, value in (checkin or {}).items() if key in EMPTY_DAY}
-            sleep = understood["sleep_hours"] if understood["sleep_hours"] is not None else saved.get("sleep_hours")
-            for activity in understood.pop("activities"):
-                save_activity(day, activity["kind"], activity["minutes"], "moderate")
-            if not nothing:  # só contar uma atividade não muda o que já foi marcado sobre o dia
-                feeling = understood["feeling"] or (checkin or {}).get("feeling") or 3
-                st.session_state.store.save_checkin(
-                    EMPTY_DAY | saved | understood | {"feeling": feeling, "sleep_hours": sleep, "date": day.isoformat()})
-            done("Anotado.")
-        if no:
-            st.session_state.pop("understood")
-            st.rerun()
+    if not understood:
+        return False
+    with st.container(border=True):
+        st.markdown("**Foi isso que entendi?**")
+        if understood.get("spoken"):
+            st.caption(f"Ouvi: “{understood['note']}”")
+        if understood["feeling"] is not None:
+            st.markdown(f"- Como está: {FEELINGS[understood['feeling']]}")
+        if understood["sleep_hours"] is not None:
+            st.markdown(f"- Sono: {understood['sleep_hours']:g} h".replace(".", ","))
+        if understood["pain_areas"]:
+            st.markdown(f"- Dor: {', '.join(understood['pain_areas'])}")
+        elif understood["pain"] and not understood["alert"]:
+            st.markdown("- Dor ou sintoma em outro lugar")
+        if understood["alert"]:
+            st.markdown("- **Sinal de alerta**: dor no peito, falta de ar, desmaio ou tontura forte")
+        for activity in understood["activities"]:
+            st.markdown(f"- Atividade feita: {activity['kind']}, {activity['minutes']} min")
+        nothing = (understood["feeling"] is None and understood["sleep_hours"] is None and not understood["pain"])
+        if nothing and not understood["activities"]:
+            st.markdown("- Nada sobre cansaço, sono, dor ou atividade")
+        with st.container(horizontal=True):
+            yes, no = st.button("Sim, salvar", type="primary", disabled=nothing and not understood["activities"]), st.button("← Voltar e contar de novo")
+    if yes:
+        st.session_state.pop("understood")
+        understood.pop("spoken", None)
+        st.session_state.pop("draft_day", None)
+        saved = {key: value for key, value in (checkin or {}).items() if key in EMPTY_DAY}
+        sleep = understood["sleep_hours"] if understood["sleep_hours"] is not None else saved.get("sleep_hours")
+        for activity in understood.pop("activities"):
+            save_activity(day, activity["kind"], activity["minutes"], "moderate")
+        if not nothing:  # só contar uma atividade não muda o que já foi marcado sobre o dia
+            feeling = understood["feeling"] or (checkin or {}).get("feeling") or 3
+            st.session_state.store.save_checkin(
+                EMPTY_DAY | saved | understood | {"feeling": feeling, "sleep_hours": sleep, "date": day.isoformat()})
+        done("Anotado.")
+    if no:
+        st.session_state.pop("understood")
+        st.rerun()
+    return True
+
+
+def tell_form():
+    """Voz ou texto livre, só com a IA ligada e autorizada."""
+    config = ai_on()
+    if not config:
+        if ia_settings() and not isinstance(st.session_state.store, Demo):
+            st.caption("Quer contar falando? Autorize a IA em Menu → Conta e privacidade.")
         return
-    box = st.expander("Mudou alguma coisa? Conte com suas palavras") if checkin else st.container()
-    with box:
-        voice = spoken("Toque no microfone e conte como você está", "tell")
-    with box, st.form("tell", clear_on_submit=False):
+    voice = spoken("Toque no microfone e conte como você está", "tell")
+    with st.form("tell", border=False):
         text = st.text_area("Ou escreva", st.session_state.get("draft_day", ""), max_chars=ia.MAX_TEXT, height=80,
                             placeholder="Exemplo: dormi 4 horas, meu ombro incomoda e já fiz 30 minutos de bicicleta")
         send = st.form_submit_button("Entender", width="stretch")
-        st.caption("A gravação ou o texto vai para o Google Gemini, para ser entendido. O app não guarda o áudio. Evite nome e dados pessoais.")
-    with box:
-        if send or voice:
-            try:
-                with st.spinner("Ouvindo…" if voice else "Lendo…"):
-                    result = ia.understand(voice or text, *config)
-            except ia.IAError as exc:
-                st.error(str(exc))
-            else:
-                note = result.pop("transcript", None) or text.strip()[:ia.MAX_TEXT]
-                st.session_state.draft_day = note
-                st.session_state.understood = result | {"note": note, "spoken": bool(voice)}
-                new_recording()
+    st.caption("A gravação ou o texto vai para o Google Gemini. O app não guarda o áudio.")
+    if send or voice:
+        try:
+            with st.spinner("Ouvindo…" if voice else "Lendo…"):
+                result = ia.understand(voice or text, *config)
+        except ia.IAError as exc:
+            st.error(str(exc))
+        else:
+            note = result.pop("transcript", None) or text.strip()[:ia.MAX_TEXT]
+            st.session_state.draft_day = note
+            st.session_state.understood = result | {"note": note, "spoken": bool(voice)}
+            new_recording()
 
 
 # ---------- treino ----------
+
+def how_i_am(checkin, day):
+    quick = st.pills("Como você está hoje?", list(QUICK), key=f"quick-{day}-{(checkin or {}).get('feeling')}")
+    if quick == "Com dor":
+        st.info("Marque onde dói na aba **Meu dia**. Eu tiro do treino o que costuma exigir essa região.")
+    elif quick:
+        saved = {key: value for key, value in (checkin or {}).items() if key in EMPTY_DAY}
+        st.session_state.store.save_checkin(EMPTY_DAY | saved | {"date": day.isoformat(), "feeling": QUICK[quick]})
+        done("Anotado. O treino de hoje já foi ajustado.")
+    tell_form()
+
+
+def rest_timer(started, seconds):
+    """Cronômetro que começa sozinho quando uma série é salva. Roda no aparelho, sem falar com o servidor."""
+    st.iframe(TIMER.replace("START", str(int(started.timestamp() * 1000))).replace("SECONDS", str(int(seconds))), height=64)
+
+
+TIMER = """<style>
+:root{color-scheme:light dark}body{margin:0;font:600 16px system-ui,sans-serif;color:#12231e}
+#box{display:flex;align-items:center;gap:8px;height:60px}#time{font-size:26px;min-width:76px;font-variant-numeric:tabular-nums}
+#label{flex:1;font-weight:400;font-size:14px}button{font:inherit;font-size:14px;min-height:44px;padding:0 12px;border-radius:12px;
+border:1px solid #9bb0a5;background:transparent;color:inherit}.end #time{color:#17694a}
+@media(prefers-color-scheme:dark){body{color:#eef5ec}.end #time{color:#7fd6ab}}</style>
+<div id="box"><span id="time" role="timer"></span><span id="label">Descanso</span>
+<button id="more">+30 s</button><button id="again">Reiniciar</button></div>
+<script>
+const total=SECONDS*1000;let end=START+total;const box=document.getElementById("box");let rang=Date.now()>end;
+function draw(){const left=Math.max(0,Math.ceil((end-Date.now())/1000));
+document.getElementById("time").textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
+box.className=left?"":"end";document.getElementById("label").textContent=left?"Descanso":"Pode ir para a próxima";
+if(!left&&!rang){rang=true;try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch{}}}
+document.getElementById("more").onclick=()=>{end=Math.max(end,Date.now())+30000;rang=false;draw()};
+document.getElementById("again").onclick=()=>{end=Date.now()+total;rang=false;draw()};
+draw();setInterval(draw,250);
+</script>"""
+
+
+def finished(entries, data, day):
+    result = workout_summary(entries, data["workouts"], day)
+    volume = f"{result['volume']:,}".replace(",", ".")
+    st.success(f"**Treino concluído!** {result['exercises']} exercícios, {result['sets']} séries e {volume} kg no total.")
+    if result["records"]:
+        st.markdown(f"**Recorde de carga:** {', '.join(result['records'])}.")
+
 
 def training(data, day):
     plan = data["plans"][0] if data["plans"] else None
     current = next((w for w in data["workouts"] if w["date"] == day.isoformat()), None)
     checkin = next((c for c in data["checkins"] if c["date"] == day.isoformat()), None)
-    tell(checkin, day)
-    if not checkin and "understood" not in st.session_state:
-        quick = st.pills("Como você está hoje?", list(QUICK), key=f"quick-{day}")
-        if quick == "Com dor":
-            st.info("Marque onde dói na aba **Meu dia**. Eu tiro do treino o que costuma exigir essa região.")
-        elif quick:
-            st.session_state.store.save_checkin(EMPTY_DAY | {"date": day.isoformat(), "feeling": QUICK[quick],
-                                                             "note": "Dormi mal" if quick == "Dormi mal" else None})
-            done("Anotado. O treino de hoje já foi ajustado.")
-    if not plan:
-        st.warning("Escolha uma ficha na aba **Ficha** para ver o treino do dia. Se preferir, registre exercícios avulsos abaixo.")
     entries = current["entries"] if current else []
+    waiting = confirm_tell(checkin, day)
 
     options = [*days(plan["items"]), "Avulso"] if plan else ["Avulso"]
-    suggested = next_day(plan["items"], data["workouts"], day) if plan else "Avulso"
+    suggested = original = next_day(plan["items"], data["workouts"], day) if plan else "Avulso"
     if plan and not entries:
-        original, suggested = suggested, best_day(plan["items"], suggested, checkin, data["videos"])
-        if suggested != original:
-            st.info(f"Hoje sugiro o treino **{suggested}** em vez do **{original}**, por causa da dor que você marcou.")
-    chosen = st.segmented_control("Treino de hoje", options, default=suggested, key=f"day-{day}-{plan['used_at'] if plan else ''}-{suggested}", required=True)
+        suggested = best_day(plan["items"], original, checkin, data["videos"])
+    header = st.container()
+    with st.container(horizontal=True):
+        if not waiting:
+            with st.popover(f"Hoje: {FEELINGS[checkin['feeling']].lower()}" if checkin else "Como estou hoje?",
+                            icon=":material/mic:", type="secondary" if checkin else "primary"):
+                how_i_am(checkin, day)
+        with st.popover("Trocar treino", icon=":material/swap_horiz:"):
+            chosen = st.segmented_control("Qual treino fazer?", options, default=suggested, required=True,
+                                          key=f"day-{day}-{plan['used_at'] if plan else ''}-{suggested}")
+    if suggested != original:
+        st.info(f"Hoje sugiro o treino **{suggested}** em vez do **{original}**, por causa da dor que você marcou.")
     today_plan = adapt_day(plan["items"] if plan else [], chosen, checkin, data["videos"])
     items = today_plan["items"]
-    if today_plan["title"] and (chosen != "Avulso" or (checkin or {}).get("alert")):
-        box = st.error if checkin.get("alert") else st.success if today_plan["title"] == "Treino completo" else st.warning
+    header.subheader(chosen if len(chosen) > 2 else f"Treino {chosen}", anchor=False)
+    if today_plan["title"] and today_plan["title"] != "Treino completo" and (chosen != "Avulso" or checkin.get("alert")):
+        box = st.error if checkin.get("alert") else st.warning
         box(f"**{today_plan['title']}.** {today_plan['text']}")
         if not items:
             show_entries(current, entries)
             return
 
+    register, extras = st.container(), st.container()  # registrar vem antes; troca e vídeo ficam logo abaixo
     counts = {}
     for entry in entries:
         counts[entry["exercise"]] = counts.get(entry["exercise"], 0) + 1
@@ -442,22 +519,32 @@ def training(data, day):
             swapped = sum(counts.get(name, 0) for name in alternatives(item["exercise"]) if name not in planned)
             counts[item["exercise"]] = counts.get(item["exercise"], 0) + swapped
         targets = {item["exercise"]: advise(data["workouts"], item, checkin, day)["sets"] for item in items}
-        pending = next((name for name, sets in targets.items() if counts.get(name, 0) < sets), items[0]["exercise"])
+        pending = next((name for name, sets in targets.items() if counts.get(name, 0) < sets), None)
+        ready = sum(counts.get(name, 0) >= sets for name, sets in targets.items())
+        header.progress(sum(min(counts.get(name, 0), sets) for name, sets in targets.items()) / sum(targets.values()), text=f"{ready} de {len(targets)} exercícios")
+        if not pending:
+            finished(entries, data, day)
+            pending = items[-1]["exercise"]
         names = [item["exercise"] for item in items]
-        exercise = st.selectbox(
-            "Exercício", names, index=names.index(pending), key=f"exercise-{chosen}-{pending}",
+        latest = entries[-1]["exercise"] if entries else None  # continua no exercício em andamento, mesmo fora da ordem
+        doing = latest if latest in names else next((name for name in names if latest in alternatives(name)), None)
+        if doing and counts.get(doing, 0) < targets[doing]:
+            pending = doing
+        exercise = register.selectbox(
+            "Exercício", names, index=names.index(pending), key=f"exercise-{chosen}-{pending}-{len(entries)}",
             format_func=lambda name: f"{name} ({counts.get(name, 0)}/{targets[name]})")
         item = next(i for i in items if i["exercise"] == exercise)
         others = [name for name in alternatives(exercise) if not hurts(name, checkin, data["videos"])]
         if others:
-            swap = st.selectbox("Aparelho ocupado? Troque só por hoje", [exercise, *others], key=f"swap-{exercise}",
-                                format_func=lambda name: "Não trocar" if name == exercise else name)
+            with extras, st.popover("Aparelho ocupado? Trocar"):
+                swap = st.selectbox("Trocar só por hoje", [exercise, *others], key=f"swap-{exercise}",
+                                    format_func=lambda name: "Não trocar" if name == exercise else name)
             if swap != exercise:
                 st.caption("É parecido, não igual. Comece leve e ajuste a carga.")
                 item = item | {"exercise": swap}
     else:
         used = exercises(data["workouts"])
-        exercise = st.selectbox("Exercício", list(dict.fromkeys([*used, *CATALOG, *(v["name"] for v in data["videos"] if v["muscle"] not in NOT_EXERCISES)])), index=None,
+        exercise = register.selectbox("Exercício", list(dict.fromkeys([*used, *CATALOG, *(v["name"] for v in data["videos"] if v["muscle"] not in NOT_EXERCISES)])), index=None,
                                 placeholder="Escolha ou digite um novo", accept_new_options=True)
         if not exercise or not exercise.strip():
             show_entries(current, entries)
@@ -466,9 +553,8 @@ def training(data, day):
 
     exercise = item["exercise"]
     tip = advise(data["workouts"], item, checkin, day)
-    with st.container(border=True):
-        st.markdown(f"**{tip['title']}** · {tip['sets']} séries de {tip['reps']}")
-        st.write(tip["text"])
+    register.markdown(f"**{exercise}** · {tip['sets']} séries de {tip['reps']}  \n**{tip['title']}.** {tip['text']}")
+    with extras:
         link, chosen_video = video(exercise, data["videos"])
         if not chosen_video:
             st.link_button("Buscar vídeo no YouTube", link)
@@ -477,10 +563,12 @@ def training(data, day):
         st.caption("Sugestão geral baseada nos seus registros. Não substitui um profissional.")
 
     last = next((e for e in reversed(entries) if e["exercise"] == exercise), None)
-    with st.form(f"set-{exercise}-{len(entries)}"):
-        left, middle, right = st.columns(3)
+    with register, st.form(f"set-{exercise}-{len(entries)}"):
+        with st.container(horizontal=True):
+            left, middle = st.container(width=140), st.container(width=140)
+        right = st.container()
         reps = left.number_input("Repetições", 1, 300, last["reps"] if last else int(item["reps"].split("-")[-1]))
-        kilos = middle.number_input("Carga (kg)", 0.0, 1000.0, float(last["loadKg"] if last else tip["load"] or 0), 0.5)
+        kilos = middle.number_input("Carga (kg)", 0.0, 1000.0, float(last["loadKg"] if last else tip["load"] or 0), 0.5, format="%0.1f")
         rir = right.selectbox("Quantas sobraram?", [None, 0, 1, 2, 3, 4, 5],
                               format_func=lambda value: {None: "Não sei", 0: "0 (falha)", 5: "5 ou mais"}.get(value, str(value)),
                               help="Repetições que você ainda conseguiria fazer. Ajuda a decidir quando subir a carga.")
@@ -497,14 +585,18 @@ def training(data, day):
             st.session_state.store.save_workout(
                 row | {"date": day.isoformat(), "completed_at": now, "entries": [*entries, entry], "plan_day": plan_day})
             done("Série salva.")
+    if entries:
+        with register:
+            rest_timer(datetime.fromisoformat(re.sub(r"\.\d+", "", current["completed_at"].replace("Z", "+00:00"))),
+                       REST.get((data["profile"] or {}).get("goal"), 90))
     show_entries(current, entries)
 
 
 def show_entries(current, entries):
-    st.subheader("Séries de hoje")
     if not entries:
-        st.caption("Nenhuma ainda. Cada série é salva na hora; não precisa concluir o treino.")
+        st.caption("Cada série é salva na hora; não precisa concluir o treino.")
         return
+    st.subheader("Séries de hoje", anchor=False)
     for number, entry in enumerate(entries, 1):
         st.text(f"{number}. {entry['exercise']} · {describe(entry)}")
     if st.button("Apagar a última série"):
@@ -524,7 +616,7 @@ def save_activity(day, kind, minutes, effort):
 
 
 def activities(data, day):
-    st.subheader("Fez mais alguma coisa?")
+    st.subheader("Fez mais alguma coisa?", anchor=False)
     rows = [c for c in data["cardio"] if c["date"] == day.isoformat()]
     for row in rows:
         with st.container(horizontal=True, vertical_alignment="center"):
@@ -763,7 +855,13 @@ def plan_page(data, day):
 
 # ---------- página ----------
 
-st.set_page_config(page_title="Fitness Manager", layout="centered")
+st.set_page_config(page_title="Fitness Manager", page_icon=str(ICON) if ICON.exists() else None, layout="centered")
+st.html("""<style>
+[data-testid="stMainBlockContainer"]{padding-top:3.5rem;padding-bottom:4rem}
+[data-testid="InputInstructions"]{display:none}
+[data-testid="stBaseButton-primary"],[data-testid="stBaseButton-secondary"],[data-testid="stBaseButton-primaryFormSubmit"],
+[data-testid="stBaseButton-secondaryFormSubmit"],[data-testid="stPopoverButton"]{min-height:2.9rem}
+</style>""")
 if "store" not in st.session_state:
     login()
     st.stop()
@@ -776,18 +874,28 @@ if type(store) not in (Cloud, Demo):  # sessão aberta antes de uma atualizaçã
     except CloudError as exc:
         forget(str(exc))
         st.rerun()
+    if isinstance(store, Cloud) and store.needs_code:
+        enter(store, st.session_state.get("remember", False))
     st.session_state.store = store
 demo = isinstance(store, Demo)
+
+
+def open_page(name):
+    st.session_state.page = name
+
+
 with st.container(horizontal=True, vertical_alignment="center"):
-    st.subheader("Fitness Manager", anchor=False)
-    update = st.button("Atualizar")
-    leave = st.button("Sair")
+    if ICON.exists():
+        st.image(str(ICON), width=36)
+    st.markdown("**Fitness Manager**")
+    with st.popover("Menu", icon=":material/menu:", key=f"menu-{st.session_state.get('page')}"):
+        update = st.button("Atualizar", width="stretch")
+        st.button("Conta e privacidade", width="stretch", on_click=open_page, args=("conta",))
+        exit_app = st.button("Sair", width="stretch")
 if update:
     st.session_state.pop("data", None)
-if leave:
-    store.sign_out()
-    forget()
-    st.rerun()
+if exit_app:
+    leave()
 if demo:
     st.warning("Demonstração: os dados são fictícios e nada é salvo.")
 if st.session_state.get("toast"):
@@ -796,6 +904,13 @@ try:
     data, day = load(), today()
     if not demo:
         write_cookie(store.refresh_token if st.session_state.get("remember") else "")
+    if st.session_state.get("page") == "conta":
+        st.button("← Voltar ao treino", on_click=open_page, args=(None,))
+        conta.page(store, data, day, demo=demo, reload=done, leave=leave)
+        st.stop()
+    if not demo and not conta.accepted(data["privacy"]):
+        conta.consent(store, done, leave)
+        st.stop()
     if not data["plans"]:
         welcome(data)
         st.stop()
@@ -817,4 +932,4 @@ except SignedOut as exc:
 except CloudError as exc:
     st.error(str(exc))
 if not demo:
-    st.caption(f"Conectado como {store.email}. Academia sem internet? Use o [app reserva]({OFFLINE_APP}): ele envia depois.")
+    st.caption(f"Academia sem internet? Use o [app reserva]({OFFLINE_APP}): ele envia depois.")

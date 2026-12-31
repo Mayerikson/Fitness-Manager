@@ -1,0 +1,21 @@
+# Visual do app. As cores acompanham o app offline; o modo escuro segue o aparelho.
+[client]
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+baseRadius = "0.75rem"
+
+[theme.light]
+primaryColor = "#17694a"
+backgroundColor = "#fbfcf9"
+secondaryBackgroundColor = "#eef3ea"
+textColor = "#12231e"
+
+[theme.dark]
+primaryColor = "#25895f"
+backgroundColor = "#101a17"
+secondaryBackgroundColor = "#1a2824"
+textColor = "#eef5ec"

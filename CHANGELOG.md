@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.1.0-beta.22 — privacidade, segurança e tela de treino nova
+
+**Execute `supabase/schema.sql` antes de atualizar.**
+
+- **Autorização:** antes do primeiro registro, a pessoa autoriza guardar dados de saúde. A IA tem autorização separada e opcional, que pode ser retirada. O banco guarda a prova com a data.
+- **Conta e privacidade:** política de privacidade, baixar e restaurar todos os dados, trocar a senha, sair dos outros aparelhos, apagar os registros ou a conta.
+- **Segunda etapa no login** com aplicativo autenticador, também no app offline. A regra vale no banco: só com a senha, os dados não abrem.
+- **Treino:** registro da série no alto da tela, barra de progresso, cronômetro de descanso que começa sozinho, resumo com volume e recordes. "Como estou hoje?" e "Trocar treino" viraram botões.
+- **Visual:** cores próprias, ícone e modo escuro automático.
+- O login lembrado passou de 60 para 30 dias.
+- Dependabot mensal para as dependências.
+
 ## 5.1.0-beta.21 — você decide quando enviar a gravação
 
 - Depois de gravar, dá para ouvir e escolher **Enviar gravação** ou **Gravar de novo**. Nada é enviado antes disso.

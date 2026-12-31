@@ -137,3 +137,60 @@ create policy "dono acessa as proprias atividades" on public.cardio
     for all to authenticated
     using ((select auth.uid()) = user_id)
     with check ((select auth.uid()) = user_id);
+
+-- Privacidade e segurança: registro de autorizações, segunda etapa no login e exclusão da conta.
+create table if not exists public.privacy_events (
+    user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+    id uuid not null default gen_random_uuid(),
+    kind text not null check (kind in ('data_consent','ai_consent','ai_revoked','export')),
+    version text not null check (length(version) between 1 and 20),
+    created_at timestamptz not null default now(),
+    primary key (user_id, id)
+);
+alter table public.privacy_events enable row level security;
+revoke all on public.privacy_events from anon, authenticated;
+-- Só leitura e inclusão: a autorização é uma prova e não pode ser reescrita. A data vem do banco.
+grant select on public.privacy_events to authenticated;
+grant insert (id, kind, version) on public.privacy_events to authenticated;
+drop policy if exists "dono le as proprias autorizacoes" on public.privacy_events;
+create policy "dono le as proprias autorizacoes" on public.privacy_events
+    for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "dono registra as proprias autorizacoes" on public.privacy_events;
+create policy "dono registra as proprias autorizacoes" on public.privacy_events
+    for insert to authenticated with check ((select auth.uid()) = user_id);
+
+-- Quem ligou a segunda etapa só acessa os dados depois de digitar o código, mesmo falando direto com o banco.
+create schema if not exists private;
+revoke all on schema private from public;
+grant usage on schema private to authenticated;
+create or replace function private.session_ok() returns boolean
+    language sql stable security definer set search_path = ''
+    as $$
+        select coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2' or not exists (
+            select 1 from auth.mfa_factors where user_id = auth.uid() and status = 'verified')
+    $$;
+revoke all on function private.session_ok() from public;
+grant execute on function private.session_ok() to authenticated;
+
+do $$
+declare name text;
+begin
+    foreach name in array array['workouts','checkins','plans','profiles','videos','cardio','privacy_events'] loop
+        execute format('drop policy if exists "exige a segunda etapa quando ligada" on public.%I', name);
+        execute format('create policy "exige a segunda etapa quando ligada" on public.%I as restrictive for all to authenticated '
+                       'using ((select private.session_ok())) with check ((select private.session_ok()))', name);
+    end loop;
+end $$;
+
+-- A própria pessoa exclui a conta; todas as tabelas acima são apagadas junto.
+create or replace function public.delete_my_account() returns void
+    language plpgsql security definer set search_path = ''
+    as $$
+    begin
+        if auth.uid() is null or not private.session_ok() then
+            raise exception 'login completo necessario' using errcode = '42501';
+        end if;
+        delete from auth.users where id = auth.uid();
+    end $$;
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

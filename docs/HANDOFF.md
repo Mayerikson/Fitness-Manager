@@ -24,7 +24,7 @@ Registro pessoal de musculação, alimentação, medidas e corrida, em portuguê
 
 Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios e materiais do curso privado. Exemplos e testes usam só dados fictícios.
 
-## Verificação da 5.1.0-beta.21 (30/12/2026)
+## Verificação da 5.1.0-beta.22 (30/12/2026)
 
 | Status | Item | Evidência |
 | --- | --- | --- |
@@ -37,7 +37,9 @@ Bancos SQLite, perfil, medidas, JSON exportado, backups, tokens, `.env`, áudios
 | PASS | Streamlit com `AppTest` | iniciar treino, exercício novo, salvar série e calcular sugestão |
 | PASS | Projeto real no Supabase | tabela e regras aplicadas, acesso sem login negado, novos cadastros desligados |
 | NOT_RUN | Primeiro treino real do celular até o painel | aguarda o dono
-| NOT_RUN | Chamada real ao Gemini | exige a chave do dono; testado com respostas simuladas |
+| PASS | Chamada real ao Gemini, por voz | o dono gravou no app publicado e confirmou o que foi entendido |
+| PASS | Autorização, cópia, restauração, exclusão e segunda etapa | Chromium em tela de celular contra servidor local; ataques diretos às regras no PostgreSQL 16 |
+| NOT_RUN | Segunda etapa no projeto real | aguarda o dono ligar com o próprio autenticador |
 | NOT_RUN | Celular físico, Safari, Windows, bot real do Telegram, transcrição real e GitHub Actions | fora do ambiente desta verificação |
 
 ## Próxima ação

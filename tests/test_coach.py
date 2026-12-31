@@ -107,6 +107,11 @@ class CoachTests(unittest.TestCase):
                 self.assertTrue(c.personalize(self.profile(pain_areas=[area], days_per_week=days))[1])
         self.assertTrue(c.personalize(self.profile(pain_areas=list(c.PAIN_AREAS)))[1])
 
+    def test_workout_summary_finds_load_records(self):
+        entries = [{"exercise": "Supino", "reps": 10, "loadKg": 30}, {"exercise": "Remada", "reps": 10, "loadKg": 20}]
+        result = self.coach.workout_summary(entries, self.workouts(3, load=25), TODAY)
+        self.assertEqual(result, {"exercises": 2, "sets": 2, "volume": 500, "records": ["Supino"]})
+
     def test_cardio_week_counts_seven_days(self):
         rows = [{"date": (TODAY - timedelta(days=n)).isoformat(), "minutes": 30} for n in (0, 6, 7)]
         self.assertIn("60 minutos", self.coach.cardio_week(rows, TODAY))

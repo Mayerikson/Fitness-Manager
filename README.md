@@ -2,7 +2,7 @@
 
 ### Seu treinamento, sua alimentação e sua evolução — organizados por dados.
 
-**Versão:** `5.1.0-beta.21`  
+**Versão:** `5.1.0-beta.22`  
 **Idioma principal:** português brasileiro  
 **Arquitetura:** local-first, model-portable  
 **Estágio:** beta pessoal, com CLI, app de treino offline, tela no PC e Telegram opcional
@@ -213,6 +213,7 @@ O Modo Academia já existe, em versão inicial. As telas Hoje e Evolução ainda
 - O repositório público não deve conter dados pessoais, SQLite, backups, tokens, `.env`, arquivos de áudio ou materiais proprietários de cursos.
 - Mensagens do Telegram passam pela infraestrutura do Telegram; o processamento local não torna o transporte privado de ponta a ponta.
 - O sistema não é dispositivo médico e não substitui profissionais de saúde.
+- No app online, a política de privacidade está em `streamlit_nuvem/privacidade.md`, e cada pessoa pode baixar ou apagar os próprios dados.
 - Consulte `SECURITY.md` e `docs/SECURITY-MODEL.md`.
 
 ## Materiais de terceiros e licença
@@ -223,11 +224,7 @@ O projeto ainda não selecionou uma licença open source. Consulte `LICENSE-STAT
 
 ## Roadmap
 
-1. Estabilizar parser, Telegram, persistência, testes e CI.
-2. Usar o Modo Academia em treinos reais por 3 a 4 semanas e corrigir o que atrapalhar.
-3. Construir as telas Hoje e Evolução e a biblioteca de mídia verificada.
-4. Validar com usuários beta e medir adesão/usabilidade.
-5. Avaliar produto multiusuário e monetização somente após validação.
+O plano atual está em [docs/ROADMAP.md](docs/ROADMAP.md).
 
 **Fitness Manager — sua evolução, documentada e orientada por dados.**
 
