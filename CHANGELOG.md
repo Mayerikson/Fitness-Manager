@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.1.0-beta.21 — você decide quando enviar a gravação
+
+- Depois de gravar, dá para ouvir e escolher **Enviar gravação** ou **Gravar de novo**. Nada é enviado antes disso.
+- **Voltar e contar de novo** no topo da tela de conferência; o que foi dito volta escrito, para corrigir só o que faltou.
+
 ## 5.1.0-beta.20 — fale com o app
 
 - Botão de microfone na entrevista e em **Conte como você está**. Ao parar de gravar, o Gemini transcreve e preenche; a tela mostra o que ouviu para a pessoa conferir.
