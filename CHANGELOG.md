@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.1.0-beta.36 — prioridade e treino só do que você quer
+
+- **Prioridade:** ao receber a ficha, a pessoa escolhe até 3 partes para caprichar: peito, costas, ombros, braços, pernas e glúteos ou abdômen. O corpo todo continua na ficha.
+- **Só quero…**, em Trocar treino: monta na hora um treino só com as partes escolhidas. Não altera a ficha nem a ordem dos dias e, se a pessoa fechar o app, volta de onde parou.
+- Regiões com dor e a volta gradual continuam valendo nos dois casos.
+- Não muda o banco.
+
 ## 5.1.0-beta.35 — Anilha: nome novo, entrevista curta e foco em pernas e glúteos
 
 - O aplicativo passa a se chamar **Anilha**. Endereços, repositório, login lembrado e cópias antigas continuam funcionando.

@@ -224,10 +224,70 @@ CARDIO = ["Bicicleta", "Esteira", "Caminhada", "Corrida", "Elíptico", "Escada",
 EFFORT = {"light": "Leve", "moderate": "Moderado", "hard": "Forte"}
 
 
-def personalize(profile: dict, legs: bool = False) -> tuple[str, list[dict], list[str]]:
+# Partes do corpo que a pessoa pode priorizar ou treinar sozinhas.
+AREAS = {
+    "Peito": ["Peito", "Peito inclinado", "Peito (abertura)"],
+    "Costas": ["Costas (puxada)", "Costas (remada)"],
+    "Ombros": ["Ombros", "Ombros (lateral)"],
+    "Braços": ["Bíceps", "Tríceps"],
+    "Pernas e glúteos": ["Pernas (joelho)", "Posterior e glúteo", "Quadríceps", "Posterior", "Glúteos (lateral)", "Panturrilha"],
+    "Abdômen": ["Abdômen"],
+}
+MAX_AREAS = 3
+
+
+def join_areas(areas) -> str:
+    return " + ".join(areas)
+
+
+def _list(names) -> str:
+    names = list(names)
+    return " e ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+def split_areas(name: str | None) -> list[str]:
+    """As partes de um treino "só quero isso" já registrado, ou vazio quando é um dia da ficha."""
+    parts = (name or "").split(" + ")
+    return parts if all(part in AREAS for part in parts) else []
+
+
+def _options(area: str, profile: dict | None) -> list[str]:
+    """Exercícios da parte, alternando os grupos, sem os que exigem uma região com dor informada no perfil."""
+    groups = [GROUPS[group] for group in AREAS[area]]
+    names = [group[turn] for turn in range(max(map(len, groups))) for group in groups if turn < len(group)]
+    return [name for name in names if not hurts(name, {"pain_areas": (profile or {}).get("pain_areas") or []})]
+
+
+def _reps(exercise: str) -> str:
+    return "8-12" if group_of(exercise) in MAIN_GROUPS else "10-15"
+
+
+def only(areas: list[str], profile: dict | None) -> list[dict]:
+    """Treino de hoje só com as partes escolhidas."""
+    areas = areas[:MAX_AREAS]
+    each, sets = {1: 5, 2: 3, 3: 2}[len(areas)], 3 if profile and profile["experience"] == "regular" else 2
+    return [{"day": join_areas(areas), "exercise": name, "sets": sets, "reps": _reps(name)}
+            for area in areas for name in _options(area, profile)[:each]]
+
+
+def _prioritize(items: list[dict], areas: list[str], profile: dict, sets: int) -> list[dict]:
+    """Acrescenta um exercício de cada parte escolhida nos dois dias mais curtos. Não tira nada."""
+    items = list(items)
+    for area in areas[:MAX_AREAS]:
+        extra = [name for name in _options(area, profile) if name not in {item["exercise"] for item in items}]
+        order = sorted(days(items), key=lambda day: sum(item["day"] == day for item in items))
+        for day, name in zip(order[:2], extra, strict=False):
+            places = [index for index, item in enumerate(items) if item["day"] == day]
+            # os grandes entram perto do começo; rosca, tríceps e aberturas, no fim, para não cansar antes da hora
+            items.insert(places[0] + 1 if group_of(name) in MAIN_GROUPS else places[-1] + 1, {"day": day, "exercise": name, "sets": sets, "reps": _reps(name)})
+    return items
+
+
+def personalize(profile: dict, areas: list[str] = ()) -> tuple[str, list[dict], list[str]]:
     """Escolhe e ajusta um modelo ao perfil. Devolve nome, ficha e o motivo de cada decisão."""
     full, split, halves = TEMPLATES
     wanted, beginner = profile["days_per_week"], profile["experience"] != "regular"
+    legs = list(areas) == ["Pernas e glúteos"]
     name = full if wanted <= 3 else halves if wanted == 4 or beginner else split
     reasons = [{full: f"Com {wanted} dias por semana, treinar o corpo inteiro repete cada músculo mais vezes.",
                 halves: "Dividir em superior e inferior encaixa bem em 4 dias e deixa cada músculo descansar.",
@@ -258,16 +318,21 @@ def personalize(profile: dict, legs: bool = False) -> tuple[str, list[dict], lis
     if profile["goal"] == "fat_loss":
         reasons.append("Para perder peso, a musculação ajuda a manter os músculos. O que mais pesa é a alimentação, "
                        "e bicicleta ou esteira depois do treino somam.")
-    areas = {"pain_areas": profile.get("pain_areas") or []}
-    safe = [item for item in items if not hurts(item["exercise"], areas)]
+    sore = {"pain_areas": profile.get("pain_areas") or []}
+    safe = [item for item in items if not hurts(item["exercise"], sore)]
     if safe and len(safe) < len(items):
         items = safe
-        reasons.append(f"Tirei o que costuma exigir: {', '.join(areas['pain_areas']).lower()}. "
+        reasons.append(f"Tirei o que costuma exigir: {', '.join(sore['pain_areas']).lower()}. "
                        "Quando um profissional liberar, refaça a entrevista na aba Ficha e esses exercícios voltam.")
     if profile["minutes"] < 45:
         items = [item for day in days(items) for item in [i for i in items if i["day"] == day][:4]]
-        reasons.append("Até 4 exercícios por dia, para caber no seu tempo.")
-    if profile.get("limitation") or areas["pain_areas"]:
+        reasons.append("Até 4 exercícios por dia, para caber no seu tempo" + (", mais os da parte que você escolheu." if areas and not legs else "."))
+    if areas and not legs:
+        items = _prioritize(items, list(areas), profile, 2 if beginner else 3)
+        chosen = _list(areas[:MAX_AREAS]).lower()
+        reasons.insert(0, f"Mais exercícios para {chosen}. As outras partes do corpo continuam na ficha.")
+        name = f"{name} · mais {chosen}"[:80]
+    if profile.get("limitation") or sore["pain_areas"]:
         reasons.append("Você informou dor ou lesão. Mostre esta ficha a um profissional antes de começar.")
     return name, items, reasons
 

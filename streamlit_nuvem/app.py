@@ -48,6 +48,7 @@ from cloud import Cloud, CloudError, Demo, SignedOut, describe, exercises, expor
 from coach import (
     ADVANCED,
     ALL_TEMPLATES,
+    AREAS,
     CARDIO,
     CATALOG,
     CHANNEL,
@@ -58,6 +59,7 @@ from coach import (
     FEELINGS,
     GOALS,
     GROUPS,
+    MAX_AREAS,
     PAIN_AREAS,
     METHODS,
     REST,
@@ -86,9 +88,11 @@ from coach import (
     measures_reading,
     method_warning,
     next_day,
+    only,
     personalize,
     review,
     should_change,
+    split_areas,
     video,
     week_summary,
     workout_summary,
@@ -507,8 +511,10 @@ def begin(data, name, items, plan_id=None):
 
 def proposal(data, button, day):
     profile = data["profile"]
-    focus_on = st.segmented_control("Onde você quer mais foco?", ["Corpo todo", "Pernas e glúteos"], default="Corpo todo", required=True, key="focus")
-    name, items, reasons = personalize(profile, legs=focus_on == "Pernas e glúteos")
+    areas = st.pills("Quer dar prioridade a alguma parte?", list(AREAS), selection_mode="multi", key="focus",
+                     help="Todas as partes continuam na ficha. A escolhida ganha mais exercícios.")
+    st.caption(f"A ficha trabalha o corpo todo. Escolha até {MAX_AREAS} partes para caprichar mais, ou deixe sem marcar.")
+    name, items, reasons = personalize(profile, areas)
     st.markdown(f"**Ficha sugerida para você: {name}**")
     for reason in reasons:
         st.markdown(f"- {reason}")
@@ -819,6 +825,9 @@ def video_card(data, exercise):
             st.rerun()
 
 
+ONLY = "Só quero…"
+
+
 def ready_to_start(items, chosen, day):
     """Antes de começar: o que o treino trabalha e o que tem nele."""
     st.html(visual.day_panel(day_title(chosen), focus(items, chosen), items))
@@ -855,10 +864,13 @@ def training(data, day):
     entries = current["entries"] if current else []
     waiting = confirm_tell(checkin, day)
 
-    options = [*days(plan["items"]), "Avulso"] if plan else ["Avulso"]
+    options = [*days(plan["items"]), ONLY, "Avulso"] if plan else [ONLY, "Avulso"]
+    resumed = split_areas((current or {}).get("plan_day"))  # já começou hoje um treino só de algumas partes
     suggested = original = next_day(plan["items"], data["workouts"], day) if plan else "Avulso"
     if plan and not entries:
         suggested = best_day(plan["items"], original, checkin, data["library"])
+    if resumed:
+        suggested = original = ONLY
     header = st.container()
     with st.container(horizontal=True):
         if not waiting:
@@ -868,9 +880,23 @@ def training(data, day):
         with st.popover("Trocar treino", icon=":material/swap_horiz:"):
             chosen = st.segmented_control("Qual treino fazer?", options, default=suggested, required=True,
                                           key=f"day-{day}-{plan['used_at'] if plan else ''}-{suggested}")
+            areas = st.pills(f"O que você quer treinar hoje? Até {MAX_AREAS}", list(AREAS), selection_mode="multi", default=resumed,
+                             key=f"only-{day}") if chosen == ONLY else []
     if suggested != original:
         st.info(f"Hoje sugiro o treino **{suggested}** em vez do **{original}**, por causa da dor que você marcou.")
-    today_plan = adapt_day(plan["items"] if plan else [], chosen, checkin, data["library"])
+    source = plan["items"] if plan else []
+    if chosen == ONLY:
+        if not areas:
+            header.subheader("Só quero…", anchor=False)
+            st.info("Toque em **Trocar treino** e escolha o que quer treinar: peito, costas, ombros, braços, pernas ou abdômen.")
+            show_entries(current, entries)
+            return
+        source = only(areas, data["profile"])
+        if not source:
+            st.warning("Estas partes costumam exigir uma região com dor que você informou. Escolha outra.")
+            return
+        chosen = source[0]["day"]
+    today_plan = adapt_day(source, chosen, checkin, data["library"])
     items = today_plan["items"]
     starting = items and not entries and not st.session_state.get(f"started-{day}")
     if not starting:  # antes de começar, o painel já traz o nome do treino
