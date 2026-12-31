@@ -41,6 +41,7 @@ import altair as alt
 import ajuda
 import cloud
 import conta
+import execucao
 import ia
 import streamlit as st
 import visual
@@ -591,10 +592,11 @@ def encourage(day):
 
 def how_to_use():
     st.markdown("1. **Antes de treinar**, na aba Treino, toque em **Como estou hoje?** e conte se dormiu bem ou se algo dói. O treino se ajusta.\n"
-                "2. Toque em **Vamos treinar**. Em cada exercício, o vídeo já aparece: toque em **Ver agora** ou escolha outro.\n"
+                "2. Toque em **Vamos treinar**. Não sabe fazer o exercício? Toque em **Me ensina**: tem desenho, postura e vídeo.\n"
                 "3. Informe repetições e peso e toque em **Salvar série**. O descanso começa sozinho e o alarme avisa quando acabar.\n"
                 "4. **Aparelho ocupado?** Toque em **Trocar** e escolha um parecido.\n"
-                "5. **Meu dia:** peso, sono, dor e medidas. **Evolução:** seus gráficos. **Ficha:** seus treinos e a alimentação.\n\n"
+                "5. **Meu dia:** peso, sono, dor e medidas. **Evolução:** seus gráficos. **Ficha:** seus treinos e a alimentação. **Exercícios:** "
+                "ache pelo desenho quando não souber o nome.\n\n"
                 "Dor no peito, falta de ar, tontura forte ou desmaio: pare e ligue 192 (SAMU).")
 
 
@@ -775,6 +777,83 @@ def finished(entries, data, day):
         st.markdown(f"**Recorde de carga:** {', '.join(result['records'])}.")
 
 
+def teach(guide, exercise):
+    """Desenho, postura, movimento e o que evitar."""
+    if guide["image"]:
+        st.image(guide["image"], width="stretch")
+        st.caption(f"Vá da primeira posição para a segunda e volte. {execucao.CREDIT}")
+    else:
+        st.caption("Este ainda não tem desenho. Leia a postura e veja o vídeo.")
+    st.markdown(f"**Como ficar:** {guide['posture']}\n\n**O movimento:** {guide['movement']}\n\n**Evite:** {guide['avoid']}")
+    with st.expander("Postura que vale para todos"):
+        st.markdown(execucao.POSTURE)
+    st.caption("Orientação geral. Se tiver dúvida, peça para alguém da academia olhar sua postura. Se doer, pare.")
+
+
+def how_to(data, exercise, day):
+    """Você sabe fazer? Na primeira vez, o desenho já aparece. Quem já fez vê só o botão."""
+    guide, key = execucao.guide(exercise), f"learn-{exercise}"
+    if not guide:  # exercício criado pela pessoa: só há o vídeo
+        video_card(data, exercise)
+        return
+    done_before = any(e["exercise"] == exercise for w in data["workouts"] if w["date"] < day.isoformat() for e in w["entries"])
+    choice = st.session_state.get(key, "no" if done_before else "ask")
+    with st.container(border=choice != "no", key=f"how-{choice}"):
+        if choice == "no":
+            if st.button("Como se faz?", icon=":material/help:", key=f"open-{exercise}"):
+                st.session_state[key] = "yes"
+                st.rerun()
+            return
+        st.markdown("**Você sabe fazer este exercício?**" if choice == "ask" else "**Como se faz**")
+        if choice == "ask":
+            if guide["tile"]:
+                st.image(guide["image"], width="stretch")
+                st.caption(execucao.CREDIT)
+            with st.container(horizontal=True):
+                if st.button("Me ensina", type="primary", icon=":material/school:", key=f"teach-{exercise}"):
+                    st.session_state[key] = "yes"
+                    st.rerun()
+                if st.button("Já sei fazer", key=f"know-{exercise}"):
+                    st.session_state[key] = "no"
+                    st.rerun()
+            return
+        teach(guide, exercise)
+        video_card(data, exercise)
+        if st.button("Entendi, vamos lá", key=f"close-{exercise}", width="stretch"):
+            st.session_state[key] = "no"
+            st.rerun()
+
+
+def lesson(data, name):
+    """A explicação abre por cima da tela, para a pessoa não se perder na lista."""
+    @st.dialog(name)
+    def window():
+        teach(execucao.guide(name), name)
+        link, found = video(name, data["library"])
+        if found:
+            if st.toggle("Ver o vídeo", key=f"gallery-video-{name}"):
+                st.video(link)
+        else:
+            st.link_button("Pesquisar no YouTube", link)
+    window()
+
+
+def gallery(data):
+    """Achar o exercício pelo desenho, para quem não sabe o nome."""
+    st.subheader("Que exercício é esse?", anchor=False)
+    st.write("Não sabe o nome? Escolha a parte do corpo, ache o desenho e toque no nome.")
+    area = st.pills("Parte do corpo", list(AREAS), default=next(iter(AREAS)), required=True, key="gallery-area")
+    with st.container(horizontal=True, key="gallery"):
+        for name in execucao.by_area(AREAS)[area]:
+            tile = execucao.guide(name)["tile"]
+            with st.container(border=True, width=160):
+                if tile:
+                    st.image(tile, width="stretch")
+                if st.button(name, key=f"tile-{name}", width="stretch"):
+                    lesson(data, name)
+    st.caption(execucao.CREDIT)
+
+
 def video_card(data, exercise):
     """O vídeo já vem oferecido. Se a pessoa não quiser, troca aqui mesmo e a escolha fica salva para o exercício."""
     other, watching = f"other-{exercise}", f"watch-{exercise}"
@@ -831,6 +910,15 @@ ONLY = "Só quero…"
 def ready_to_start(items, chosen, day):
     """Antes de começar: o que o treino trabalha e o que tem nele."""
     st.html(visual.day_panel(day_title(chosen), focus(items, chosen), items))
+    guides = [(item["exercise"], execucao.guide(item["exercise"])) for item in items]
+    if any(guide and guide["tile"] for _, guide in guides):
+        with st.expander("Ver os exercícios de hoje em desenho"):
+            with st.container(horizontal=True, key="gallery-today"):
+                for name, guide in guides:
+                    if guide and guide["tile"]:
+                        with st.container(width=150):
+                            st.image(guide["tile"], caption=name, width="stretch")
+            st.caption(execucao.CREDIT)
     if st.button("Vamos treinar", type="primary", icon=":material/fitness_center:", width="stretch"):
         st.session_state[f"started-{day}"] = True
         st.rerun()
@@ -960,7 +1048,7 @@ def training(data, day):
     register.html(visual.current_move(exercise, made + 1, tip["sets"], tip["reps"]))
     register.markdown(f"**{tip['title']}.** {tip['text']}")
     with register:
-        video_card(data, exercise)
+        how_to(data, exercise, day)
     with extras:
         music()
         st.caption("Sugestão geral baseada nos seus registros. Não substitui um profissional.")
@@ -1170,6 +1258,8 @@ def progress(data, day, demo):
 # ---------- vídeos ----------
 
 def video_page(data):
+    gallery(data)
+    st.subheader("Vídeos", anchor=False)
     profile = data["profile"]
     if profile:
         automatic = profile.get("auto_videos") is not False
@@ -1408,7 +1498,7 @@ try:
         welcome(data, day)
         st.stop()
     tabs = st.tabs([":material/fitness_center: Treino", ":material/favorite: Meu dia", ":material/trending_up: Evolução",
-                    ":material/assignment: Ficha", ":material/play_circle: Vídeos"])
+                    ":material/assignment: Ficha", ":material/menu_book: Exercícios"])
     with tabs[0]:
         if data["profile"] and data["profile"].get("limitation") and not conta.cleared(data["privacy"]):
             medical_reminder(data)

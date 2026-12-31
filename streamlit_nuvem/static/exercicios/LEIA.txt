@@ -1,0 +1,14 @@
+Desenhos dos exercícios: RepDB, https://repdb.co
+Fonte: https://github.com/sergei-argutin/exercise-dataset (camada gratuita, licença v1.0, consultada em 31/12/2026)
+© 2026 Sergei Argutin (RepDB). Todos os direitos reservados.
+
+O que a licença permite e exige:
+- usar os desenhos dentro deste aplicativo, inclusive em versão paga;
+- mostrar na tela o crédito com link: "Exercise data by RepDB (repdb.co)";
+- redimensionar e recortar, como foi feito aqui.
+
+O que ela proíbe:
+- republicar os desenhos como acervo, pacote ou API. Não copie esta pasta para outro projeto: baixe da fonte;
+- usar os desenhos como entrada ou referência para gerar imagens com IA.
+
+Os desenhos não são cobertos pela licença do restante deste repositório.

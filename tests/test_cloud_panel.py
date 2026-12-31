@@ -368,6 +368,7 @@ class CloudPanelTests(unittest.TestCase):
         store._catalog = [{"name": "Agachamento Livre", "muscle": "Coxas", "url": "https://youtu.be/abc_DEF-123"}]
         app = self.open_app(store)
         self.press(app, "Vamos treinar")
+        self.press(app, "Como se faz?")
         self.press(app, "Não, quero outro")
         link = next(t for t in app.text_input if t.label.startswith("Cole o link"))
         link.input("https://vimeo.com/1")
@@ -462,12 +463,50 @@ class CloudPanelTests(unittest.TestCase):
         self.assertFalse(again.exception)
         self.assertTrue([s for s in again.subheader if s.value == "Peito + Braços"])
 
+    def test_first_time_shows_the_drawing_and_asks_if_the_person_knows(self):
+        store = self.cloud.Demo(app_today())
+        store._workouts = []
+        app = self.open_app(store)
+        self.press(app, "Vamos treinar")
+        self.assertTrue([m for m in app.markdown if "Você sabe fazer este exercício?" in m.value])
+        self.assertTrue([c for c in app.caption if "https://repdb.co" in c.value])
+        self.press(app, "Me ensina")
+        self.assertTrue([m for m in app.markdown if "**Evite:**" in m.value])
+        self.assertFalse(app.get("video"))  # o vídeo só carrega quando a pessoa pede
+        self.press(app, "Entendi, vamos lá")
+        self.assertFalse([m for m in app.markdown if "**Evite:**" in m.value])
+        self.press(app, "Como se faz?")
+        self.assertTrue([m for m in app.markdown if "**Evite:**" in m.value])
+
+    def test_find_an_exercise_by_the_drawing(self):
+        app = self.open_app(self.cloud.Demo(app_today()))
+        self.press(app, "Crossover")
+        self.assertTrue([m for m in app.markdown if "como em um abraço" in m.value or "Junte as mãos na frente do corpo" in m.value])
+        self.assertTrue([t for t in app.toggle if t.label == "Ver o vídeo"] or app.get("link_button"))
+
+    def test_every_exercise_of_the_catalog_has_instructions(self):
+        import coach
+        import execucao
+        self.assertEqual(set(execucao.GUIDE), set(coach.CATALOG))
+        files = set()
+        for name in coach.CATALOG:
+            guide = execucao.guide(name)
+            self.assertTrue(guide["posture"] and guide["movement"] and guide["avoid"])
+            for path in filter(None, (guide["image"], guide["tile"])):
+                self.assertTrue(Path(path).is_file(), path)
+                files.add(Path(path).name)
+        self.assertEqual({path.name for path in execucao.FOLDER.glob("*.webp")}, files)  # nenhum desenho sobrando
+        self.assertEqual(execucao.guide("Peck Deck / Crucifixo Na Máquina")["name"], "Crucifixo máquina")
+        self.assertIsNone(execucao.guide("Exercício inventado"))
+        self.assertEqual(sorted(n for names in execucao.by_area(coach.AREAS).values() for n in names), sorted(coach.CATALOG))
+
     def test_ready_videos_appear_in_the_workout_without_searching(self):
         store = self.cloud.Demo(app_today())
         store._videos = []
         store._catalog = [{"name": "Agachamento Livre", "muscle": "Coxas", "url": "https://youtu.be/abc_DEF-123"}]
         app = self.open_app(store)
         self.press(app, "Vamos treinar")
+        self.press(app, "Como se faz?")
         self.assertTrue([m for m in app.markdown if "Recomendamos o vídeo do Leandro Twin" in m.value])
         self.assertFalse(app.get("video"))
         self.press(app, "Ver agora")
