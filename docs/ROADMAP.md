@@ -1,57 +1,133 @@
-# Roadmap
+# Roadmap do Anilha
 
-Atualizado na 5.1.0-beta.36, em 30/12/2026. O histórico do que já saiu está em `CHANGELOG.md`.
+Atualizado em 31/12/2026, na versão 5.1.0-beta.36. Anilha é o nome do aplicativo; Fitness Manager é o nome do projeto.
 
-Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o treino, depois o resto. Não construir para muitos usuários antes de o app ser útil para um.
+**Onde estamos:** o aplicativo está pronto para uso pessoal. Estamos na **fase 1**, a de usar de verdade.
 
-## Feito
+**Aonde queremos chegar:** o treino pronto para quem está voltando ou começando. A pessoa chega à academia, abre o celular e já sabe o que fazer, como fazer e quando descansar.
 
-- Registro de treino, ficha, dia, evolução, cardio e vídeos em um app, com um login.
-- Entrevista inicial por voz ou texto; as regras decidem o treino e explicam o motivo.
-- Autorização separada para saúde e IA, política de privacidade, cópia completa, restauração e exclusão da conta.
-- Segunda etapa no login, exigida pelo banco; sair dos outros aparelhos; troca de senha.
-- Tela de treino com progresso, cronômetro e resumo; modo escuro.
-- Ficha que sugere mais séries aos poucos para quem está começando ou voltando.
-- Lembrete mensal de baixar a cópia dos dados.
-- Resumo da semana, comparado com a anterior, na aba Evolução.
-- Adicionar, corrigir e apagar vídeos próprios na aba Vídeos.
-- Limite de 20 usos da IA por dia para cada pessoa.
-- "Esqueci minha senha", pronto e desligado até a configuração em `docs/NUVEM.md`.
-- Vídeos automáticos, avisos de saúde, termos e orientação geral de alimentação.
-- Treino guiado, com vídeo oferecido por exercício, fichas e técnicas explicadas e cronômetro com alarme.
-- Modo inteligente com chave própria, perguntas e respostas e mensagens de incentivo.
-- Visual novo para celular e atalho para música.
-- Nome Anilha, entrevista curta, prioridade por parte do corpo e treino só do que a pessoa quer.
-- Inventário dos dados e plano de resposta a vazamento em `docs/LGPD.md`.
+| Fase | O que é | Passa para a próxima quando |
+| --- | --- | --- |
+| 0. Construir | Fazer o aplicativo | ✅ Concluída |
+| **1. Usar** | O dono treina com ele por 3 a 4 semanas | 10 treinos feitos e nenhum problema que atrapalhe o treino |
+| 2. Preparar | Deixar seguro para outras pessoas | Todos os itens obrigatórios da fase 2 prontos |
+| 3. Testar | 10 pessoas usam por 30 dias | 5 ou mais ainda usam no fim |
+| 4. Crescer | Lojas, integrações e receita | A definir com o resultado do teste |
 
-## Agora: uso real (3 a 4 semanas)
+**Regra:** não pular fase. Ideia nova entra em "Ideias guardadas" e só é feita se resolver um problema visto no uso real.
 
-- [ ] Fazer ao menos 10 treinos reais no celular e anotar o que atrapalha.
+## Fase 0: o que já fizemos ✅
+
+**Treino**
+- Entrevista curta, com botões, por texto ou por voz. Regras fixas montam a ficha e explicam o motivo.
+- Prioridade por parte do corpo e "Só quero…", para treinar só algumas partes no dia.
+- Fichas e técnicas explicadas: corpo inteiro, ABC, superior e inferior, pernas e glúteos, GVT, 5×5, ABCDE, drop-set e outras.
+- Vídeo oferecido em cada exercício, com troca fácil. Cronômetro de descanso com alarme.
+- Ajuste por sono, cansaço e dor. Sugestão de mais carga e mais séries, sempre com o motivo.
+
+**Acompanhamento**
+- Resumo da semana, gráficos, recordes, medidas, bicicleta e esteira.
+- Mensagens de incentivo com fonte e recado para quem ficou um tempo sem treinar.
+
+**Saúde e segurança**
+- Alertas para procurar médico, termos, autorizações separadas e orientação geral de alimentação, sem dieta.
+- Dados separados por conta, segunda etapa no login, cópia, restauração e exclusão.
+- Limite diário da IA e modo inteligente com chave própria.
+
+**Experiência**
+- Visual para celular, modo escuro, perguntas e respostas e atalho para música.
+- Aplicativo reserva para academia sem internet.
+
+O detalhe de cada versão está em [CHANGELOG.md](../CHANGELOG.md).
+
+## Fase 1: usar de verdade 👉 estamos aqui
+
+- [ ] Fazer 10 treinos reais no celular e anotar o que irrita.
+- [ ] Testar o alarme com fone e música tocando.
+- [ ] Conferir se os vídeos combinam com os exercícios.
+- [ ] Criar uma chave gratuita do Gemini seguindo o passo a passo do aplicativo.
+- [ ] Refazer a entrevista por voz e conferir se peso e altura vêm certos.
 - [ ] Ligar a segunda etapa e baixar a primeira cópia dos dados.
-- [ ] Usar chave paga do Gemini, com limite de gasto, porque os relatos têm dados de saúde.
-- [ ] Testar em iPhone (Safari): microfone, cronômetro e login lembrado.
+- [ ] Testar em um iPhone e em um Android.
 
-## Depois: antes da segunda pessoa usar
+Nesta fase, só corrigimos o que atrapalhar o treino.
 
-- [ ] Plano pago do Supabase, com cópia diária automática.
-- [ ] Ligar "Esqueci minha senha": endereço de retorno e serviço de e-mail próprio no Supabase.
-- [ ] Contato oficial do responsável pelos dados em `[privacidade]`, nos Secrets.
-- [ ] Revisão da política e da transferência internacional de dados por um advogado.
-- [ ] Revisão das regras de treino por um profissional de educação física.
-- [ ] Definir um substituto e simular uma vez o plano de resposta a vazamento, em `docs/LGPD.md`.
-- [ ] Cadastro aberto, com confirmação de e-mail.
-- [ ] Autorização por escrito para listas de vídeos de terceiros, ou vídeos próprios.
+## Fase 2: preparar para outras pessoas
 
-## Mais adiante: produto
+**Obrigatório**
+- [ ] Consultar o nome Anilha no INPI, nas lojas e em registro.br.
+- [ ] Advogado revisar termos, política e envio de dados para fora do Brasil. A lista está em [LGPD.md](LGPD.md).
+- [ ] Profissional de educação física revisar as regras de treino.
+- [ ] Autorização por escrito do Leandro Twin para a lista de vídeos, ou vídeos próprios.
+- [ ] Cópia automática do banco, que depende do plano pago do Supabase.
+- [ ] Chave da IA paga, com limite de gasto, ou reservar a chave do dono e cada pessoa usar a sua.
+- [ ] Preencher o contato do responsável pelos dados.
+- [ ] Ligar "Esqueci minha senha" e o serviço de e-mail ([NUVEM.md](NUVEM.md), seção 5).
+- [ ] Forma de criar as contas das 10 pessoas.
 
-- [ ] Consultar o nome Anilha no INPI, nas lojas de aplicativos e como endereço de internet, antes de divulgar.
-- [ ] Teste gratuito com 10 pessoas, 5 mulheres e 5 homens, de preferência quem parou de treinar; medir quantas continuam depois de 1 mês.
-- [ ] Só se 5 ou mais continuarem: testar preço e avaliar um app nativo para iPhone e Android.
-- [ ] Lembretes fora do app (e-mail ou notificação), com autorização e opção de desligar.
-- [ ] Missões semanais opcionais, sem punir quem falta.
+**Recomendado**
+- [ ] Definir um substituto e simular uma vez o plano de resposta a vazamento.
+- [ ] Medir quem voltou a usar, sem coletar dado novo de saúde.
 
-## Não fazer por enquanto
+## Fase 3: teste com 10 pessoas
 
-- Módulo de dieta com metas de calorias.
-- IA decidindo carga ou treino sozinha.
-- Anúncios ou venda de dados.
+- [ ] Convidar 5 mulheres e 5 homens, de preferência quem parou de treinar.
+- [ ] Acompanhar 30 dias e conversar com cada pessoa no fim.
+
+**O número que decide:** quantas ainda usam depois de 30 dias.
+
+| Resultado | O que fazer |
+| --- | --- |
+| 5 ou mais | Seguir para a fase 4 |
+| 3 ou 4 | Corrigir o principal motivo de abandono e repetir o teste |
+| 0 a 2 | Parar e repensar a ideia antes de gastar mais |
+
+## Fase 4: crescer, só se o teste der certo
+
+### Integrações futuras
+
+| Integração | Para que serve | Depende de |
+| --- | --- | --- |
+| E-mail | Chamar de volta quem sumiu | Serviço de e-mail e autorização da pessoa |
+| Aplicativo nas lojas | Ícone no celular, avisos e uso sem internet de verdade | Reescrever a tela e pagar as contas de desenvolvedor |
+| Avisos no celular | Lembrar do treino | Aplicativo nas lojas |
+| Saúde da Apple e Health Connect | Trazer peso, sono e passos sem digitar | Aplicativo nas lojas e nova autorização |
+| Relógio inteligente | Marcar a série e o descanso no pulso | Aplicativo nas lojas |
+| WhatsApp | Conversar e registrar por mensagem | Conta comercial, custo por uso e nova revisão de privacidade |
+| Spotify | Tocar a música sem sair do aplicativo | Cadastro e aprovação no Spotify. O atalho atual já resolve quase tudo |
+| Academias e personais | O profissional acompanha o aluno | Acesso separado para profissional e contrato |
+| Pagamento | Cobrar assinatura | Empresa aberta, nota fiscal e termos de venda |
+
+Ordem sugerida: e-mail, aplicativo nas lojas, avisos, saúde do celular. As outras dependem do que as pessoas pedirem no teste.
+
+### Receita
+
+1. Assinatura barata, com uma versão gratuita que continue útil.
+2. Parceria com academias e personais.
+3. Vídeo próprio com link de afiliado, sempre marcado como **Publicidade**, sem usar dado de saúde para escolher o anúncio e sem prometer resultado. A política de privacidade precisa mudar antes.
+
+## Ideias guardadas
+
+- Missões semanais opcionais, sem punir quem falta.
+- Bot que conversa e chama a pessoa de volta.
+- Aquecimento guiado e calculadora de anilhas.
+- Outros canais de vídeo além do Leandro Twin.
+- Fotos de evolução, guardadas só no aparelho.
+
+## O que não vamos fazer
+
+- Dieta com meta de calorias: isso é trabalho do nutricionista.
+- IA decidindo treino ou carga sozinha.
+- Propaganda de aposta ou de namoro, e venda de dados.
+- Diagnóstico ou promessa de resultado.
+
+## Limites de hoje
+
+- O aplicativo principal precisa de internet; o reserva registra o treino sem ela, mas não tem a voz.
+- Os planos gratuitos dormem quando ninguém usa, e a primeira abertura demora.
+- O alarme só toca com a tela ligada e o aplicativo aberto.
+- Só uma pessoa usou até agora. Tudo o que se diz sobre o público ainda é suposição.
+
+## Como manter este arquivo
+
+Marque o que ficou pronto, atualize a data e a linha **Onde estamos** a cada mudança de fase. O que foi testado e o que não foi fica em [HANDOFF.md](HANDOFF.md).
