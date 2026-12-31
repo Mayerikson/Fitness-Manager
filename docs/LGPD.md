@@ -17,12 +17,12 @@ Dado de saúde é dado sensível (art. 5º, II).
 | --- | --- | --- | --- |
 | E-mail e senha (cifrada) | Entrar na conta | Supabase, serviço de login | Até excluir a conta |
 | Segunda etapa do login | Proteger a conta | Supabase, serviço de login | Até desligar ou excluir a conta |
-| Perfil: objetivo, experiência, dias, tempo, altura, sexo | Montar a ficha | Supabase, `profiles` | Até apagar os registros ou a conta |
-| **Saúde no perfil:** lesão ou restrição, regiões com dor | Evitar exercícios | Supabase, `profiles` | Idem |
+| Perfil: objetivo, experiência, dias, tempo, altura, idade, sexo | Montar a ficha e estimar a energia gasta em repouso | Supabase, `profiles` | Até apagar os registros ou a conta |
+| **Saúde no perfil:** lesão, doença ou restrição, regiões com dor, como está a alimentação | Avisar para procurar um profissional e evitar exercícios | Supabase, `profiles` | Idem |
 | **Saúde no dia:** sono, cansaço, dor, sinal de alerta, peso, medidas, observação | Ajustar o treino e mostrar evolução | Supabase, `checkins` | Idem |
 | Treinos, fichas e cardio | Registrar e sugerir carga | Supabase, `workouts`, `plans`, `cardio` | Idem |
 | Vídeos escolhidos | Mostrar a execução | Supabase, `videos` | Idem |
-| Autorizações e data da última cópia | Provar o consentimento | Supabase, `privacy_events` | Até excluir a conta; a pessoa não altera |
+| Autorizações, aceite dos termos, liberação médica declarada e data da última cópia | Provar o consentimento e os avisos dados | Supabase, `privacy_events` | Até excluir a conta; a pessoa não altera |
 | Usos da IA por dia | Limitar o uso | Supabase, `ai_usage` | Dias com mais de 30 dias são apagados no próximo uso da IA; o resto, com a conta |
 | **Relato por voz ou texto** | Preencher campos | Passa pelo Streamlit e vai ao Google. O áudio não é guardado; o texto do dia vira a observação em `checkins` se a pessoa confirmar | No app, como `checkins`. No Google, conforme os termos dele |
 | Sessão de login | Continuar conectado | Cookie no navegador; no app reserva, armazenamento do navegador | Cookie: 30 dias ou até sair. App reserva: até sair |
@@ -104,7 +104,9 @@ Guarde por **no mínimo 5 anos** o registro de todo incidente, comunicado ou nã
 - [ ] **Prazos de guarda:** a conta excluída apaga também a prova do consentimento. Decidir se algo deve ser mantido e por quanto tempo.
 - [ ] **Contas paradas:** hoje os dados ficam até a pessoa excluir. Definir um prazo.
 - [ ] **Saúde e responsabilidade:** alcance do aviso de que o app não substitui profissional, e regras da profissão de educação física.
-- [ ] **Vídeos de terceiros** mostrados dentro do app.
+- [ ] **Vídeos de terceiros:** a lista com links do Leandro Twin aparece para todas as contas. Pedir autorização por escrito, sobretudo antes de cobrar.
+- [ ] **Termos e avisos de saúde** (`streamlit_nuvem/termos.md`): ajudam a informar a pessoa, mas não afastam sozinhos a responsabilidade.
+- [ ] **Alimentação:** se a estimativa de energia e as orientações gerais ficam fora do que é privativo do nutricionista (Lei nº 8.234/1991).
 
 ## 6. O que falta fazer, sem advogado
 

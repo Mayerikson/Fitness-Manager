@@ -110,8 +110,11 @@ TEMPLATES = {
 }
 
 
-GOALS = {"hypertrophy": "Ganhar massa", "strength": "Ganhar força", "fat_loss": "Perder peso", "endurance": "Resistência muscular",
+CHANNEL, CHANNEL_URL = "Leandro Twin", "https://www.youtube.com/@LeandroTwin"
+GOALS = {"hypertrophy": "Ganhar massa e peso (bulking)", "fat_loss": "Emagrecer, perder gordura (cutting)",
+         "recomp": "Perder gordura e ganhar músculo", "strength": "Ganhar força", "endurance": "Resistência muscular",
          "general": "Saúde e condicionamento"}
+DIET = {"good": "Boa", "improve": "Dá para melhorar", "bad": "Ruim", "pro": "Já sigo um nutricionista"}
 EXPERIENCE = {"new": "Estou começando", "returning": "Estou voltando depois de uma pausa", "regular": "Já treino com regularidade"}
 CARDIO = ["Bicicleta", "Esteira", "Caminhada", "Corrida", "Elíptico", "Escada", "Natação"]
 EFFORT = {"light": "Leve", "moderate": "Moderado", "hard": "Forte"}
@@ -142,6 +145,8 @@ def personalize(profile: dict) -> tuple[str, list[dict], list[str]]:
         reasons.append(reason)
     elif profile["goal"] == "strength":
         reasons.append("Antes de buscar cargas altas, firme a técnica com 8 a 12 repetições.")
+    if profile["goal"] == "recomp":
+        reasons.append("Perder gordura e ganhar músculo ao mesmo tempo é mais lento. Olhe a cintura e as cargas, não só a balança.")
     if profile["goal"] == "fat_loss":
         reasons.append("Para perder peso, a musculação ajuda a manter os músculos. O que mais pesa é a alimentação, "
                        "e bicicleta ou esteira depois do treino somam.")
@@ -284,6 +289,65 @@ def body_fat(profile: dict | None, row: dict) -> float | None:
     return round(value, 1) if 2 <= value <= 60 else None
 
 
+def latest(checkins: list[dict], field: str) -> float | None:
+    return next((float(c[field]) for c in checkins if c.get(field) is not None), None)
+
+
+def _underweight(profile: dict, checkins: list[dict]) -> bool:
+    weight, height = latest(checkins, "weight_kg"), profile.get("height_cm")
+    return bool(weight and height) and weight / (float(height) / 100) ** 2 < 18.5
+
+
+def health_alerts(profile: dict, checkins: list[dict]) -> list[str]:
+    """Situações em que a pessoa deve procurar um profissional antes de seguir o app."""
+    alerts = []
+    if profile.get("limitation"):
+        alerts.append("**Procure um médico antes de treinar.** Você informou problema no coração, pressão alta, lesão ou outra "
+                      "restrição. O app não sabe avaliar isso: só um médico pode dizer se você pode treinar e com quais cuidados.")
+    if _underweight(profile, checkins):
+        alerts.append("**Seu peso está abaixo do esperado para a sua altura.** Antes de treinar para emagrecer ou mudar a "
+                      "alimentação, converse com um médico ou nutricionista.")
+    return alerts
+
+
+FOOD = {"hypertrophy": "Para ganhar massa (bulking), o corpo precisa de um pouco mais de energia do que gasta, com proteína todos os dias. "
+                       "Se a cintura subir rápido, está sobrando demais.",
+        "fat_loss": "Para perder gordura (cutting), o corpo precisa receber um pouco menos de energia do que gasta, sem cortar demais. "
+                    "O treino e a proteína ajudam a manter os músculos. Pressa costuma dar fraqueza e efeito sanfona.",
+        "recomp": "Para trocar gordura por músculo, a alimentação fica perto do que você gasta, com proteína todos os dias e treino constante.",
+        "strength": "Para ganhar força, não treine em jejum longo nem com pouca comida: a carga depende de energia e de sono.",
+        "endurance": "Para resistência, arroz, feijão, frutas e massas dão a energia do treino. Beba água antes, durante e depois.",
+        "general": "Para saúde, a base é comida de verdade: arroz, feijão, legumes, frutas, ovos e carnes, com poucos ultraprocessados."}
+DIET_TEXT = {"good": "Você disse que está boa. Continue assim.",
+             "improve": "Você disse que dá para melhorar. Escolha uma mudança pequena por semana, como trocar o refrigerante por água.",
+             "bad": "Você disse que está ruim. O treino ajuda, mas sem melhorar a alimentação o resultado aparece pouco. Comece por uma "
+                    "refeição do dia.",
+             "pro": "Você já segue um nutricionista. Vale o que ele orientar, não o que está aqui."}
+
+
+def food_guide(profile: dict, checkins: list[dict], today: date) -> list[tuple[str, str]]:
+    """Orientação geral de alimentação. Explica e estima; não define meta nem dieta."""
+    result = [("Sua alimentação", DIET_TEXT[profile["diet"]])] if profile.get("diet") in DIET_TEXT else []
+    if _underweight(profile, checkins):
+        return [*result, ("Nutricionista", "Seu peso está abaixo do esperado para a sua altura. Por isso, não mostro contas de energia. "
+                                           "Procure um médico ou nutricionista.")]
+    result.append(("Seu objetivo", FOOD[profile["goal"]]))
+    values = {"peso": latest(checkins, "weight_kg"), "altura": profile.get("height_cm"), "idade": profile.get("birth_year"), "sexo": profile.get("sex")}
+    meaning = "É a energia que o corpo gasta em repouso, só para manter você vivo: respirar, bater o coração, manter a temperatura."
+    missing = [name for name, value in values.items() if not value]
+    if missing:
+        text = f"{meaning} Para eu estimar a sua, falta informar: {', '.join(missing)}."
+    else:  # Mifflin-St Jeor (1990); fatores usuais de atividade leve e moderada
+        base = 10 * values["peso"] + 6.25 * float(values["altura"]) - 5 * (today.year - values["idade"]) + (5 if values["sexo"] == "male" else -161)
+        rest, low, high = (f"{round(base * factor / 50) * 50:,}".replace(",", ".") for factor in (1, 1.375, 1.55))
+        text = (f"{meaning} A sua é de cerca de **{rest} kcal por dia**. Somando o dia a dia e os treinos, o gasto total costuma ficar "
+                f"entre {low} e {high} kcal. É uma estimativa, que em muita gente erra mais de 10%. Serve para entender, não é meta nem dieta.")
+    advice = "Recomendo um nutricionista. É ele quem pode dizer quanto e o que comer no seu caso."
+    if profile.get("limitation"):
+        advice += " Com a condição de saúde que você informou, fale também com o médico **antes** de mudar a alimentação."
+    return [*result, ("Taxa metabólica basal", text), ("Nutricionista", advice)]
+
+
 def change_between(checkins: list[dict], field: str, today: date) -> float | None:
     """Diferença entre a primeira e a última medida dos últimos 90 dias, com ao menos 14 dias entre elas."""
     since = (today - timedelta(days=90)).isoformat()
@@ -400,12 +464,22 @@ def grow_plan(plan: dict, workouts: list[dict], checkins: list[dict], profile: d
                       "nos últimos 7 dias. O treino fica um pouco mais longo; mantenha a carga de agora."}
 
 
-def video(exercise: str, library: list[dict] = ()) -> tuple[str, bool]:
+def all_videos(own: list[dict], ready: list[dict], profile: dict | None) -> list[dict]:
+    """Os vídeos da pessoa e, se ela não desligou, os prontos. Com o mesmo nome, vale o da pessoa."""
+    if (profile or {}).get("auto_videos") is False:
+        return own
+    names = {row["name"].casefold() for row in own}
+    return [*own, *(row for row in ready if row["name"].casefold() not in names)]
+
+
+def video(exercise: str, library: list[dict] = (), channel: bool = False) -> tuple[str, bool]:
     """Link e se ele é um vídeo da lista (True) ou só uma busca (False)."""
     known = {row["name"].casefold(): row["url"] for row in library}
     found = known.get(exercise.casefold()) or known.get(VIDEO_NAMES.get(exercise, "").casefold()) or VIDEOS.get(exercise)
     if found:
         return found, True
+    if channel:
+        return f"{CHANNEL_URL}/search?query={quote_plus(exercise)}", False
     return f"https://www.youtube.com/results?search_query={quote_plus('como fazer ' + exercise + ' execução')}", False
 
 

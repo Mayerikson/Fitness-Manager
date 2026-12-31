@@ -8,7 +8,7 @@ from pathlib import Path
 import streamlit as st
 from cloud import CloudError, WrongCode, backup, read_backup
 
-POLICY = "1"  # aumente quando a política mudar; o app pede a autorização de novo
+POLICY = "2"  # aumente quando a política mudar; o app pede a autorização de novo
 
 
 def policy_text() -> str:
@@ -17,6 +17,15 @@ def policy_text() -> str:
     except (KeyError, FileNotFoundError):
         contact = "Contato: pela página do projeto no GitHub, sem publicar dados pessoais."
     return (Path(__file__).parent / "privacidade.md").read_text(encoding="utf-8").replace("{contact}", contact)
+
+
+def terms_text() -> str:
+    return (Path(__file__).parent / "termos.md").read_text(encoding="utf-8")
+
+
+def cleared(events: list[dict]) -> bool:
+    """A pessoa declarou que um médico a liberou para treinar."""
+    return any(e["kind"] == "medical_ok" for e in events)
 
 
 def accepted(events: list[dict]) -> bool:
@@ -45,16 +54,21 @@ def consent(store, reload, leave) -> None:
     st.write("Para montar seu treino, o app guarda informações de saúde, como dor, sono, peso e medidas. Você decide.")
     with st.expander("Ler a política de privacidade"):
         st.markdown(policy_text())
+    with st.expander("Ler os termos e avisos de saúde"):
+        st.markdown(terms_text())
     with st.form("consent"):
         adult = st.checkbox("Tenho 18 anos ou mais e li a política de privacidade.")
         health = st.checkbox("Autorizo guardar meus dados de treino e de **saúde** para montar e ajustar meu treino, em servidores fora do Brasil.")
+        terms = st.checkbox("Entendo que o app dá **sugestões gerais** e não substitui médico, profissional de educação física nem nutricionista. "
+                            "Se eu tiver alguma doença ou sentir algo diferente, vou parar e procurar um médico.")
         ai = st.checkbox("Opcional: autorizo enviar ao **Google Gemini** o que eu falar ou escrever para a IA, inclusive sobre saúde.")
         st.caption("Sem a IA, tudo funciona pelos botões. Você pode mudar isso ou apagar tudo quando quiser, em Menu → Conta e privacidade.")
         send = st.form_submit_button("Autorizar e continuar", type="primary", width="stretch")
     if send:
-        if not (adult and health):
-            st.error("Marque as duas primeiras opções para continuar. Sem elas, o app não pode guardar seus treinos.")
+        if not (adult and health and terms):
+            st.error("Marque as três primeiras opções para continuar. Sem elas, o app não pode guardar seus treinos.")
         else:
+            store.record("terms", POLICY)
             store.record("data_consent", POLICY)
             store.record("ai_consent" if ai else "ai_revoked", POLICY)
             reload("Autorização registrada.")
@@ -126,9 +140,11 @@ def page(store, data: dict, day: date, *, demo: bool, reload, leave) -> None:
         store.sign_out_others()
         st.success("Pronto. Os outros aparelhos vão pedir login de novo em até 1 hora.")
 
-    st.markdown("#### Política de privacidade")
-    with st.expander("Ler"):
+    st.markdown("#### Política e termos")
+    with st.expander("Política de privacidade"):
         st.markdown(policy_text())
+    with st.expander("Termos e avisos de saúde"):
+        st.markdown(terms_text())
 
     st.markdown("#### Apagar")
     with st.expander("Apagar meus dados ou minha conta"), st.form("erase"):

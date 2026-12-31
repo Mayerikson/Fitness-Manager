@@ -120,6 +120,20 @@ class SchemaTests(unittest.TestCase):
             self.assertEqual(self.admin(f"select count(*) from pg_policies where tablename = '{table}' and permissive = 'RESTRICTIVE';"), "1", table)
             self.assertEqual(self.admin(f"select relrowsecurity from pg_class where oid = 'public.{table}'::regclass;"), "t", table)
 
+    def test_ready_videos_are_read_only_for_people(self):
+        self.admin("insert into public.video_catalog values ('Leandro Twin', 'Rosca', 'Bíceps', 'https://youtu.be/abc_DEF-123') on conflict do nothing;")
+        self.assertEqual(self.ask(ANA, "select count(*) from public.video_catalog;"), "1")
+        for attack in ("delete from public.video_catalog;", "update public.video_catalog set name = 'x';",
+                       "insert into public.video_catalog values ('x', 'x', 'x', 'https://youtu.be/abc_DEF-123');"):
+            self.refused(ANA, attack)
+        self.refused(None, "select * from public.video_catalog;")
+
+    def test_new_answers_are_accepted_and_checked(self):
+        base = "insert into public.profiles (goal, experience, days_per_week, minutes, birth_year, diet) values "
+        self.ask(ANA, base + "('recomp', 'new', 3, 60, 1986, 'improve') on conflict (user_id) do nothing;")
+        self.assertIn("profiles_diet_check", self.request(BIA, base + "('general', 'new', 3, 60, 1986, 'x');").stderr)
+        self.ask(ANA, "insert into public.privacy_events (kind, version) values ('terms', '2'), ('medical_ok', '2');")
+
     def test_videos_belong_to_one_person_and_only_accept_the_short_link(self):
         self.ask(ANA, "insert into public.videos (name, muscle, url) values ('Rosca', 'Bíceps', 'https://youtu.be/abc_DEF-123');")
         self.assertEqual(self.ask(BIA, "delete from public.videos; select count(*) from public.videos;"), "0")

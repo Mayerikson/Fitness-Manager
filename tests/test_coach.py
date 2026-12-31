@@ -260,6 +260,49 @@ class CoachTests(unittest.TestCase):
                 self.coach.clean_video(name, muscle, link, library)
         self.assertEqual(self.coach.clean_video("rosca", "Bíceps", link, library, old="Rosca")["name"], "rosca")
 
+    def food(self, weight=80, **changes):
+        checkins = [{"date": TODAY.isoformat(), "weight_kg": weight}] if weight else []
+        return dict(self.coach.food_guide(self.profile(birth_year=1986, diet="improve", **changes), checkins, TODAY))
+
+    def test_basal_rate_is_explained_as_an_estimate(self):
+        text = self.food()["Taxa metabólica basal"]  # 10*80 + 6,25*175 - 5*40 + 5 = 1699
+        self.assertIn("1.700 kcal", text)
+        self.assertIn("2.350 e 2.650", text)
+        self.assertIn("não é meta", text)
+        self.assertIn("1.550 kcal", self.food(sex="female")["Taxa metabólica basal"])
+        self.assertIn("nutricionista", self.food()["Nutricionista"])
+        self.assertIn("médico", self.food(limitation=True)["Nutricionista"])
+
+    def test_basal_rate_says_what_is_missing(self):
+        text = self.food(weight=None, sex=None)["Taxa metabólica basal"]
+        self.assertIn("peso", text)
+        self.assertIn("sexo", text)
+        self.assertNotIn("kcal", text)
+
+    def test_no_calories_for_who_is_underweight(self):
+        text = " ".join(self.food(weight=50, goal="fat_loss").values())
+        self.assertNotIn("kcal", text)
+        alerts = self.coach.health_alerts(self.profile(goal="fat_loss"), [{"date": "2026-12-30", "weight_kg": 50}])
+        self.assertIn("abaixo", " ".join(alerts))
+
+    def test_medical_condition_asks_for_a_doctor(self):
+        self.assertEqual(self.coach.health_alerts(self.profile(), []), [])
+        self.assertIn("médico", self.coach.health_alerts(self.profile(limitation=True), [])[0])
+
+    def test_every_goal_makes_a_plan_and_explains_the_food(self):
+        for goal in self.coach.GOALS:
+            self.assertTrue(self.coach.personalize(self.profile(goal=goal))[1])
+            self.assertTrue(self.food(goal=goal)["Seu objetivo"])
+
+    def test_automatic_videos_never_replace_the_own_ones(self):
+        own = [{"name": "Leg Press", "muscle": "Pernas", "url": "https://youtu.be/abc_DEF-123"}]
+        ready = [{"name": "Leg press", "muscle": "Coxas", "url": "https://youtu.be/abc_DEF-124"},
+                 {"name": "Supra", "muscle": "Abdômen e core", "url": "https://youtu.be/abc_DEF-125"}]
+        self.assertEqual(self.coach.all_videos(own, ready, None), [own[0], ready[1]])
+        self.assertEqual(self.coach.all_videos(own, ready, {"auto_videos": False}), own)
+        link, listed = self.coach.video("Exercício raro", [], channel=True)
+        self.assertEqual((link, listed), ("https://www.youtube.com/@LeandroTwin/search?query=Exerc%C3%ADcio+raro", False))
+
     def test_library_is_used_by_exact_name_and_equivalent(self):
         c = self.coach
         library = [{"name": "Leg Press", "muscle": "Coxas", "url": "https://youtu.be/aaaaaaaaaaa"},

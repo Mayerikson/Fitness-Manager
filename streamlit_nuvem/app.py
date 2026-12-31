@@ -42,6 +42,8 @@ from cloud import Cloud, CloudError, Demo, SignedOut, describe, exercises, expor
 from coach import (
     CARDIO,
     CATALOG,
+    CHANNEL,
+    DIET,
     EFFORT,
     EXPERIENCE,
     FEELINGS,
@@ -53,6 +55,7 @@ from coach import (
     adapt_day,
     advise,
     ai_summary,
+    all_videos,
     alternatives,
     best_day,
     body_fat,
@@ -60,9 +63,12 @@ from coach import (
     clean_plan,
     clean_video,
     days,
+    food_guide,
     grow_plan,
+    health_alerts,
     how_to_train,
     hurts,
+    latest,
     measures_reading,
     next_day,
     personalize,
@@ -206,7 +212,10 @@ def load():
     if "data" not in st.session_state:
         store = st.session_state.store
         st.session_state.data = {"workouts": store.workouts(), "checkins": store.checkins(), "plans": store.plans(),
-                                 "profile": store.profile(), "cardio": store.cardio(), "videos": store.videos(), "privacy": store.privacy()}
+                                 "profile": store.profile(), "cardio": store.cardio(), "videos": store.videos(), "privacy": store.privacy(),
+                                 "catalog": store.catalog()}
+        data = st.session_state.data
+        data["library"] = all_videos(data["videos"], data["catalog"], data["profile"])
     return st.session_state.data
 
 
@@ -252,10 +261,12 @@ def ask_ai(read, source, config):
 
 def spoken(label, name):
     """Gravar, ouvir e só então enviar. Devolve o áudio quando a pessoa toca em Enviar."""
-    audio = st.audio_input(label, sample_rate=16000, key=f"voice-{name}-{st.session_state.get('voice', 0)}")
+    st.markdown(f"**{label}**  \n1. Aperte o **microfone** abaixo e fale.  \n2. Quando terminar, aperte o **quadrado** para parar.  \n"
+                "3. Vai aparecer o botão **Enviar gravação**. Antes de enviar, você pode ouvir.")
+    audio = st.audio_input("Aperte o microfone para falar", sample_rate=16000, key=f"voice-{name}-{st.session_state.get('voice', 0)}")
     if audio is None:
         return None
-    st.caption("Toque em ▶ para ouvir. Nada foi enviado ainda.")
+    st.success("Gravação pronta. Para ouvir, toque em ▶. Se estiver boa, aperte **Enviar gravação**. Nada foi enviado ainda.")
     with st.container(horizontal=True):
         send = st.button("Enviar gravação", type="primary", key=f"send-{name}")
         again = st.button("Gravar de novo", key=f"again-{name}")
@@ -273,46 +284,80 @@ def new_recording():
     st.rerun()
 
 
+MEASURES = ("weight_kg", "waist_cm", "neck_cm", "hip_cm")
+
+
 def profile_form(saved, label):
-    """Perguntas da entrevista. Devolve o perfil quando a pessoa envia."""
+    """Perguntas da entrevista. Devolve o perfil, com as medidas, quando a pessoa envia."""
+    year = today().year
+    age = saved.get("age") or (year - saved["birth_year"] if saved.get("birth_year") else None)
     with st.form("profile"):
+        st.markdown("**Seu objetivo**")
+        goal = st.selectbox("O que você quer primeiro?", list(GOALS), format_func=GOALS.get,
+                            index=list(GOALS).index(saved.get("goal", "hypertrophy")))
         experience = st.radio("Como está seu treino hoje?", list(EXPERIENCE), format_func=EXPERIENCE.get,
                               index=list(EXPERIENCE).index(saved.get("experience", "new")))
         months = st.number_input("Se parou, há quantos meses?", 0, 600, saved.get("months_off") or 0)
-        goal = st.selectbox("O que você quer primeiro?", list(GOALS), format_func=GOALS.get,
-                            index=list(GOALS).index(saved.get("goal", "hypertrophy")))
         left, right = st.columns(2)
         week = left.number_input("Dias por semana", 2, 6, saved.get("days_per_week", 3))
         minutes = right.number_input("Minutos por treino", 20, 180, saved.get("minutes", 60), 5)
+
+        st.markdown("**Seu corpo**")
+        st.caption("Opcional, mas ajuda: com isso eu mostro sua evolução e explico quanta energia seu corpo gasta.")
+        age = st.number_input("Idade", 18, 100, age, placeholder="Opcional")
+        sex = st.selectbox("Sexo", [None, "male", "female"], index=[None, "male", "female"].index(saved.get("sex")),
+                              format_func={None: "Prefiro não informar", "male": "Masculino", "female": "Feminino"}.get)
+        weight = st.number_input("Peso (kg)", 20.0, 400.0, _number(saved, "weight_kg"), 0.1, placeholder="Opcional")
+        height = st.number_input("Altura (cm)", 100.0, 250.0, _number(saved, "height_cm"), 1.0, placeholder="Exemplo: 175")
+        waist = st.number_input("Cintura (cm)", 40.0, 250.0, _number(saved, "waist_cm"), 0.5, placeholder="Opcional",
+                                  help="Na altura do umbigo, sem apertar a fita nem prender a barriga.")
+        neck = st.number_input("Pescoço (cm)", 20.0, 80.0, _number(saved, "neck_cm"), 0.5, placeholder="Opcional",
+                                  help="Logo abaixo do pomo de adão.")
+        hip = st.number_input("Quadril (cm), para mulheres", 50.0, 250.0, _number(saved, "hip_cm"), 0.5, placeholder="Opcional",
+                                help="Na parte mais larga. Usado só na estimativa de gordura.")
+
+        st.markdown("**Sua saúde**")
+        limitation = st.checkbox("Tenho problema no coração, pressão alta, lesão, outra doença ou restrição médica, ou estou grávida",
+                                 value=bool(saved.get("limitation")))
         areas = st.pills("Alguma parte dói ou já foi machucada?", list(PAIN_AREAS), selection_mode="multi",
                          default=[a for a in saved.get("pain_areas") or [] if a in PAIN_AREAS])
-        limitation = st.checkbox("Tenho doença do coração, lesão ou restrição médica", value=bool(saved.get("limitation")))
+        diet = st.radio("Como está sua alimentação?", list(DIET), format_func=DIET.get, horizontal=True,
+                        index=list(DIET).index(saved["diet"]) if saved.get("diet") in DIET else None)
         cardio = st.pills("Gosta de alguma destas?", CARDIO, selection_mode="multi",
                           default=[c for c in saved.get("cardio") or [] if c in CARDIO])
-        left, right = st.columns(2)
-        height = left.number_input("Altura (cm)", 100.0, 250.0, _number(saved, "height_cm"), 1.0, placeholder="Opcional")
-        sex = right.selectbox("Sexo, para estimar gordura", [None, "male", "female"],
-                              index=[None, "male", "female"].index(saved.get("sex")),
-                              format_func={None: "Prefiro não informar", "male": "Masculino", "female": "Feminino"}.get)
         if st.form_submit_button(label, type="primary", width="stretch"):
             return {"experience": experience, "goal": goal, "days_per_week": int(week), "minutes": int(minutes),
                     "height_cm": height, "sex": sex, "limitation": limitation, "pain_areas": list(areas), "cardio": list(cardio),
-                    "months_off": 0 if experience == "regular" else int(months)}
+                    "months_off": 0 if experience == "regular" else int(months), "birth_year": year - int(age) if age else None, "diet": diet,
+                    "weight_kg": weight, "waist_cm": waist, "neck_cm": neck, "hip_cm": hip}
     return None
 
 
+def save_answers(answers, data, day):
+    """Guarda o perfil e, no dia de hoje, só as medidas que mudaram."""
+    measures = {name: answers.pop(name) for name in MEASURES}
+    changed = {name: value for name, value in measures.items() if value is not None and value != latest(data["checkins"], name)}
+    st.session_state.store.save_profile(answers)
+    if changed:
+        saved = next((c for c in data["checkins"] if c["date"] == day.isoformat()), {})
+        kept = {key: value for key, value in saved.items() if key in EMPTY_DAY}
+        st.session_state.store.save_checkin(EMPTY_DAY | kept | changed | {"date": day.isoformat(), "feeling": saved.get("feeling", 3)})
+
 ASKED = {"experience": "se está começando, voltando ou treinando", "goal": "o que você quer", "days_per_week": "quantos dias por semana",
-         "minutes": "quanto tempo por treino"}
+         "minutes": "quanto tempo por treino", "age": "sua idade", "height_cm": "sua altura", "weight_kg": "seu peso", "diet": "como está sua alimentação"}
 
 
-def interview(profile, label):
+def interview(profile, label, checkins=()):
     """Entrevista: a pessoa conta, a IA preenche, e as perguntas mostram só o que falta conferir."""
     config = ai_on()
     heard = st.session_state.get("interview")
     if config and heard is None:
-        voice = spoken("Toque no microfone e me conte sobre você e a academia", "story")
-        st.caption("Conte há quanto tempo parou, o que você quer (força, massa, perder peso), quantos dias e quanto tempo tem, "
-                   "onde dói e do que gosta. Toque de novo para parar.")
+        voice = spoken("Conte sobre você, falando", "story")
+        with st.expander("O que eu falo?"):
+            st.markdown("- Há quanto tempo parou, ou se está começando\n- O que você quer: emagrecer, ganhar massa, ganhar força\n"
+                        "- Quantos dias por semana e quanto tempo por dia\n- Idade, altura e peso; cintura e pescoço, se souber\n"
+                        "- Onde dói e se tem alguma doença\n- Como está sua alimentação\n- Se gosta de bicicleta, esteira ou caminhada\n\n"
+                        "Se esquecer algo, eu pergunto depois.")
         with st.form("story"):
             text = st.text_area("Ou escreva", st.session_state.get("draft_story", ""), max_chars=ia.MAX_STORY, height=110,
                                 placeholder="Exemplo: fiquei 3 meses parado e quero perder peso. Posso ir 4 vezes por semana, "
@@ -347,7 +392,8 @@ def interview(profile, label):
         missing = [question for key, question in ASKED.items() if heard[key] is None]
         st.success("Entendi e já preenchi. Confira e corrija o que estiver errado."
                    + (f" **Você não me disse:** {'; '.join(missing)}." if missing else ""))
-    result = profile_form((profile or {}) | {key: value for key, value in heard.items() if value not in (None, [], False)}, label)
+    known = {name: latest(checkins, name) for name in MEASURES}
+    result = profile_form((profile or {}) | known | {key: value for key, value in heard.items() if value not in (None, [], False)}, label)
     if result:
         st.session_state.pop("interview", None)
         st.session_state.pop("draft_story", None)
@@ -382,34 +428,67 @@ def show_tips(profile):
         st.markdown(f"- **{title}:** {text}")
 
 
-def proposal(profile, button):
+def show_food(data, day):
+    for title, text in food_guide(data["profile"], data["checkins"], day):
+        st.markdown(f"- **{title}:** {text}")
+
+
+def medical_gate(data):
+    """Quem informou doença só começa uma ficha nova depois de dizer que um médico liberou."""
+    for text in health_alerts(data["profile"] or {}, data["checkins"]):
+        st.error(text)
+    if not (data["profile"] or {}).get("limitation") or conta.cleared(data["privacy"]):
+        return True
+    return st.checkbox("Um médico me avaliou e me liberou para treinar", key="medical-ok")
+
+
+def begin(data, name, items, plan_id=None):
+    if (data["profile"] or {}).get("limitation") and not conta.cleared(data["privacy"]):
+        st.session_state.store.record("medical_ok", conta.POLICY)
+    activate(name, items, plan_id)
+
+
+def proposal(data, button, day):
+    profile = data["profile"]
     name, items, reasons = personalize(profile)
     st.markdown(f"**Ficha sugerida para você: {name}**")
     for reason in reasons:
         st.markdown(f"- {reason}")
-    if st.button(button, type="primary", width="stretch"):
-        activate(name, items)
+    allowed = medical_gate(data)
+    if st.button(button, type="primary", width="stretch", disabled=not allowed):
+        begin(data, name, items)
         done("Ficha pronta. Bom treino!")
     st.markdown("**Como treinar melhor**")
     show_tips(profile)
+    st.markdown("**Alimentação**")
+    show_food(data, day)
     st.markdown("**Os treinos**")
     show_items(items)
 
 
-def welcome(data):
+def how_to_use():
+    st.markdown("1. **Antes de treinar**, na aba Treino, toque em **Como estou hoje?** e conte se dormiu bem ou se algo dói. O treino se ajusta.\n"
+                "2. **Durante o treino**, escolha o exercício, informe repetições e peso e toque em **Salvar série**. O descanso começa a contar sozinho.\n"
+                "3. **Não sabe fazer?** Ligue **Ver vídeo da execução**, logo abaixo do exercício.\n"
+                "4. **Aparelho ocupado?** Toque em **Trocar** e escolha um parecido.\n"
+                "5. **Meu dia:** peso, sono, dor e medidas. **Evolução:** seus gráficos. **Ficha:** seus treinos e a alimentação.\n\n"
+                "Dor no peito, falta de ar, tontura forte ou desmaio: pare e ligue 192 (SAMU).")
+
+
+def welcome(data, day):
     st.subheader("Vamos montar seu treino")
     if not data["profile"]:
         st.write("Primeiro, uma conversa rápida. Com ela eu monto sua ficha e digo como treinar melhor.")
-        profile = interview(None, "Montar meu treino")
-        if profile:
-            st.session_state.store.save_profile(profile)
+        answers = interview(None, "Montar meu treino")
+        if answers:
+            save_answers(answers, data, day)
             done("Perfil salvo.")
         return
-    proposal(data["profile"], "Começar com esta ficha")
+    proposal(data, "Começar com esta ficha", day)
     with st.expander("Corrigir minhas respostas"):
-        changed = interview(data["profile"], "Refazer minha ficha")
+        changed = interview(data["profile"], "Refazer minha ficha", data["checkins"])
         if changed:
-            st.session_state.store.save_profile(changed)
+            save_answers(changed, data, day)
             done("Ficha refeita.")
     st.caption("Já tem sua própria série? Comece com esta e edite na aba Ficha, ou use um modelo e troque os exercícios.")
 
@@ -468,7 +547,7 @@ def tell_form():
         if ia_settings() and not isinstance(st.session_state.store, Demo):
             st.caption("Quer contar falando? Autorize a IA em Menu → Conta e privacidade.")
         return
-    voice = spoken("Toque no microfone e conte como você está", "tell")
+    voice = spoken("Conte como você está, falando", "tell")
     with st.form("tell", border=False):
         text = st.text_area("Ou escreva", st.session_state.get("draft_day", ""), max_chars=ia.MAX_TEXT, height=80,
                             placeholder="Exemplo: dormi 4 horas, meu ombro incomoda e já fiz 30 minutos de bicicleta")
@@ -488,6 +567,13 @@ def tell_form():
 
 
 # ---------- treino ----------
+
+def medical_reminder(data):
+    st.error(health_alerts(data["profile"], data["checkins"])[0])
+    if st.button("Um médico já me avaliou e me liberou"):
+        st.session_state.store.record("medical_ok", conta.POLICY)
+        done("Anotado. Siga as orientações do seu médico.")
+
 
 def copy_reminder(data):
     why = "Sua cópia dos dados tem mais de 30 dias" if conta.last_copy(data["privacy"]) else "Seus dados ainda não têm cópia"
@@ -548,7 +634,7 @@ def training(data, day):
     options = [*days(plan["items"]), "Avulso"] if plan else ["Avulso"]
     suggested = original = next_day(plan["items"], data["workouts"], day) if plan else "Avulso"
     if plan and not entries:
-        suggested = best_day(plan["items"], original, checkin, data["videos"])
+        suggested = best_day(plan["items"], original, checkin, data["library"])
     header = st.container()
     with st.container(horizontal=True):
         if not waiting:
@@ -560,7 +646,7 @@ def training(data, day):
                                           key=f"day-{day}-{plan['used_at'] if plan else ''}-{suggested}")
     if suggested != original:
         st.info(f"Hoje sugiro o treino **{suggested}** em vez do **{original}**, por causa da dor que você marcou.")
-    today_plan = adapt_day(plan["items"] if plan else [], chosen, checkin, data["videos"])
+    today_plan = adapt_day(plan["items"] if plan else [], chosen, checkin, data["library"])
     items = today_plan["items"]
     header.subheader(chosen if len(chosen) > 2 else f"Treino {chosen}", anchor=False)
     if today_plan["title"] and today_plan["title"] != "Treino completo" and (chosen != "Avulso" or checkin.get("alert")):
@@ -595,7 +681,7 @@ def training(data, day):
             "Exercício", names, index=names.index(pending), key=f"exercise-{chosen}-{pending}-{len(entries)}",
             format_func=lambda name: f"{name} ({counts.get(name, 0)}/{targets[name]})")
         item = next(i for i in items if i["exercise"] == exercise)
-        others = [name for name in alternatives(exercise) if not hurts(name, checkin, data["videos"])]
+        others = [name for name in alternatives(exercise) if not hurts(name, checkin, data["library"])]
         if others:
             with extras, st.popover("Aparelho ocupado? Trocar"):
                 swap = st.selectbox("Trocar só por hoje", [exercise, *others], key=f"swap-{exercise}",
@@ -605,7 +691,7 @@ def training(data, day):
                 item = item | {"exercise": swap}
     else:
         used = exercises(data["workouts"])
-        exercise = register.selectbox("Exercício", list(dict.fromkeys([*used, *CATALOG, *(v["name"] for v in data["videos"] if v["muscle"] not in NOT_EXERCISES)])), index=None,
+        exercise = register.selectbox("Exercício", list(dict.fromkeys([*used, *CATALOG, *(v["name"] for v in data["library"] if v["muscle"] not in NOT_EXERCISES)])), index=None,
                                 placeholder="Escolha ou digite um novo", accept_new_options=True)
         if not exercise or not exercise.strip():
             show_entries(current, entries)
@@ -616,9 +702,10 @@ def training(data, day):
     tip = advise(data["workouts"], item, checkin, day)
     register.markdown(f"**{exercise}** · {tip['sets']} séries de {tip['reps']}  \n**{tip['title']}.** {tip['text']}")
     with extras:
-        link, chosen_video = video(exercise, data["videos"])
+        automatic = (data["profile"] or {}).get("auto_videos") is not False
+        link, chosen_video = video(exercise, data["library"], channel=automatic)
         if not chosen_video:
-            st.link_button("Buscar vídeo no YouTube", link)
+            st.link_button(f"Buscar no canal do {CHANNEL}" if automatic else "Buscar vídeo no YouTube", link)
         elif st.toggle("Ver vídeo da execução", key=f"video-{exercise}"):
             st.video(link)
         st.caption("Sugestão geral baseada nos seus registros. Não substitui um profissional.")
@@ -832,7 +919,15 @@ def progress(data, day, demo):
 # ---------- vídeos ----------
 
 def video_page(data):
-    if data["videos"]:
+    profile = data["profile"]
+    if profile:
+        automatic = profile.get("auto_videos") is not False
+        wanted = st.toggle(f"Vídeos automáticos do {CHANNEL} (recomendado)", automatic, key="auto-videos",
+                           help="Cada exercício já vem com o vídeo pronto. Desligue para usar só os seus.")
+        if wanted != automatic:
+            st.session_state.store.save_profile(profile | {"auto_videos": wanted})
+            done("Vídeos automáticos ligados." if wanted else "Agora aparecem só os seus vídeos.")
+    if data["library"]:
         watch(data)
     else:
         st.info("Sua biblioteca de vídeos está vazia. Adicione o primeiro abaixo.")
@@ -872,12 +967,12 @@ def keep_video(data, name, muscle, link, old=None):
 
 def watch(data):
     term = st.text_input("Procurar", placeholder="Exemplo: rosca, agachamento, alongamento").strip().casefold()
-    muscles = list(dict.fromkeys(v["muscle"] for v in data["videos"]))
+    muscles = list(dict.fromkeys(v["muscle"] for v in data["library"]))
     if term:
-        rows = [v for v in data["videos"] if term in v["name"].casefold() or term in v["muscle"].casefold()]
+        rows = [v for v in data["library"] if term in v["name"].casefold() or term in v["muscle"].casefold()]
     else:
         muscle = st.selectbox("Grupo", muscles)
-        rows = [v for v in data["videos"] if v["muscle"] == muscle]
+        rows = [v for v in data["library"] if v["muscle"] == muscle]
     if not rows:
         st.caption("Nenhum vídeo com esse nome.")
         return
@@ -924,6 +1019,8 @@ def plan_page(data, day):
     if profile:
         with st.expander("Como treinar melhor"):
             show_tips(profile)
+        with st.expander("Alimentação"):
+            show_food(data, day)
 
     st.subheader("Quero mudar de treino")
     verdict = should_change(plan, data["workouts"], data["checkins"], profile, day)
@@ -941,23 +1038,23 @@ def plan_page(data, day):
             choices["Uma ficha que já usei"] = "old"
         choice = st.radio("O que você quer usar?", list(choices))
         if choices[choice] is None:
-            changed = interview(profile, "Atualizar perfil")
+            changed = interview(profile, "Atualizar perfil", data["checkins"])
             if changed:
-                st.session_state.store.save_profile(changed)
+                save_answers(changed, data, day)
                 done("Perfil atualizado.")
             if profile:
-                proposal(profile, "Usar a ficha sugerida")
+                proposal(data, "Usar a ficha sugerida", day)
         elif choices[choice] == "old":
             old = st.selectbox("Ficha", data["plans"][1:],
                                format_func=lambda p: f"{p['name']} (usada em {p['used_at'][8:10]}/{p['used_at'][5:7]})")
             show_items(old["items"])
-            if st.button("Usar esta ficha"):
-                activate(old["name"], old["items"], old["id"])
+            if st.button("Usar esta ficha", disabled=not medical_gate(data)):
+                begin(data, old["name"], old["items"], old["id"])
                 done("Ficha trocada.")
         else:
             show_items(TEMPLATES[choice])
-            if st.button("Usar este modelo"):
-                activate(choice, TEMPLATES[choice])
+            if st.button("Usar este modelo", disabled=not medical_gate(data)):
+                begin(data, choice, TEMPLATES[choice])
                 done("Ficha trocada. O treino de hoje já mudou.")
 
 
@@ -998,6 +1095,7 @@ with st.container(horizontal=True, vertical_alignment="center"):
     st.markdown("**Fitness Manager**")
     with st.popover("Menu", icon=":material/menu:", key=f"menu-{st.session_state.get('page')}"):
         update = st.button("Atualizar", width="stretch")
+        st.button("Como usar", width="stretch", on_click=open_page, args=("ajuda",))
         st.button("Conta e privacidade", width="stretch", on_click=open_page, args=("conta",))
         exit_app = st.button("Sair", width="stretch")
 if update:
@@ -1012,6 +1110,11 @@ try:
     data, day = load(), today()
     if not demo:
         write_cookie(store.refresh_token if st.session_state.get("remember") else "")
+    if st.session_state.get("page") == "ajuda":
+        st.button("← Voltar ao treino", on_click=open_page, args=(None,))
+        st.subheader("Como usar")
+        how_to_use()
+        st.stop()
     if st.session_state.get("page") == "conta":
         st.button("← Voltar ao treino", on_click=open_page, args=(None,))
         conta.page(store, data, day, demo=demo, reload=done, leave=leave)
@@ -1020,10 +1123,15 @@ try:
         conta.consent(store, done, leave)
         st.stop()
     if not data["plans"]:
-        welcome(data)
+        welcome(data, day)
         st.stop()
     tabs = st.tabs(["Treino", "Meu dia", "Evolução", "Ficha", "Vídeos"])
     with tabs[0]:
+        if data["profile"] and data["profile"].get("limitation") and not conta.cleared(data["privacy"]):
+            medical_reminder(data)
+        if not data["workouts"]:
+            with st.expander("Como usar o app", expanded=True):
+                how_to_use()
         remind = not demo and conta.needs_copy(data["workouts"], data["privacy"], day)
         started = any(w["date"] == day.isoformat() for w in data["workouts"])
         if remind and not started:
