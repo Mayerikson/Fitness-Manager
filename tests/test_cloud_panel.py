@@ -166,6 +166,56 @@ class CloudPanelTests(unittest.TestCase):
         self.assertEqual((calls, len(app.error)), (0, 1))
         self.assertTrue(app.metric)
 
+    def test_own_key_replaces_the_shared_one_and_does_not_use_the_daily_limit(self):
+        from unittest.mock import patch
+
+        import ia
+        Account = self.account([{"kind": kind, "version": "2", "created_at": "2026-01-01"} for kind in ("ai_consent", "data_consent")])
+        answer = {"feeling": 2, "sleep_hours": None, "pain": False, "pain_areas": [], "alert": False, "activities": []}
+        with patch.object(self.cloud, "Cloud", Account), patch.object(ia, "check_key") as check, \
+                patch.object(ia, "understand", return_value=answer) as call, patch.object(Account, "use_ai") as count:
+            app = self.open_app(Account(), secrets={"gemini": {"key": "do-dono", "emails": ["dono@b.c"]}})
+            self.assertFalse([b for b in app.button if b.label == "Entender"])  # a chave do dono não serve a outra conta
+            self.press(app, "Conhecer o modo inteligente")
+            next(t for t in app.text_input if t.label.startswith("Cole a sua chave")).input("chave-de-teste-inventada-123")
+            self.press(app, "Testar e ligar")
+            check.assert_called_once_with("chave-de-teste-inventada-123")
+            self.press(app, "← Voltar ao treino")
+            next(t for t in app.text_area if t.label == "Ou escreva").input("Dormi mal")
+            self.press(app, "Entender")
+            self.assertEqual(call.call_args.args[1], "chave-de-teste-inventada-123")
+            self.assertFalse(count.called)
+
+    def test_shared_key_still_serves_who_is_listed(self):
+        from unittest.mock import patch
+        Account = self.account([{"kind": kind, "version": "2", "created_at": "2026-01-01"} for kind in ("ai_consent", "data_consent")])
+        for section in ({"key": "x"}, {"key": "x", "emails": ["A@b.c"]}):
+            with patch.object(self.cloud, "Cloud", Account):
+                app = self.open_app(Account(), secrets={"gemini": section})
+            self.assertTrue([b for b in app.button if b.label == "Entender"], section)
+
+    def test_help_explains_the_modes_and_answers_questions(self):
+        import ajuda
+        app = self.open_app(self.cloud.Demo(app_today()))
+        self.press(app, "Como usar")
+        self.assertLessEqual({question for question, _ in ajuda.FAQ}, {e.label for e in app.expander})
+        self.press(app, "Modo inteligente")
+        self.assertTrue([m for m in app.markdown if "Modo normal" in m.value])
+
+    def test_who_was_away_is_welcomed_without_blame(self):
+        from datetime import timedelta
+
+        import ajuda
+        today = date(2026, 12, 30)
+        text = lambda days: ajuda.welcome_back([{"date": (today - timedelta(days=days)).isoformat()}], today)  # noqa: E731
+        self.assertIsNone(ajuda.welcome_back([], today))
+        self.assertIsNone(text(9))
+        self.assertIn("15 dias", text(15))
+        self.assertIn("Recomece leve", text(30))
+        for body, source, link in ajuda.MESSAGES:
+            self.assertEqual(bool(source), bool(link))
+            self.assertTrue(source or "%" not in body, body)  # número só com fonte
+
     def test_copy_reminder_opens_the_account_and_leaves_after_the_copy(self):
         from datetime import timezone
         from unittest.mock import patch

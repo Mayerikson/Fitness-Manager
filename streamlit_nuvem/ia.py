@@ -80,6 +80,9 @@ _ALERT = re.compile(r"(dor|aperto|pressao) (forte )?no peito|falta de ar|desmai|
 _NOT_ALERT = re.compile(r"\b(sem|nao (tenho|sinto|estou com)|nenhuma?) (dor|aperto|pressao|falta|tontura)")
 
 
+KEY = re.compile(r"[A-Za-z0-9._-]{20,300}")
+
+
 class IAError(Exception):
     """Mensagem que pode ser mostrada ao usuário."""
 
@@ -140,6 +143,20 @@ def _clean_story(data: object, text: str) -> dict:
             "limitation": data.get("limitation") is True or mentions_alert(text), "alert": mentions_alert(text)}
 
 
+def check_key(key: str, model: str = MODEL) -> None:
+    """Pergunta ao Google se a chave funciona, sem enviar nada da pessoa. Levanta IAError com o que fazer."""
+    if not KEY.fullmatch(key):
+        raise IAError("Isso não parece uma chave. Copie o código inteiro, sem espaços, na página do Google.")
+    try:
+        response = requests.get(URL.format(model=model).split(":generateContent")[0], timeout=15, headers={"x-goog-api-key": key})
+    except requests.RequestException as exc:
+        raise IAError("Não consegui falar com o Google. Confira a internet e tente de novo.") from exc
+    if response.status_code == 429:
+        raise IAError("A chave existe, mas o limite dela acabou por agora. Tente mais tarde.")
+    if not response.ok:
+        raise IAError("O Google recusou esta chave. Copie de novo ou crie outra.")
+
+
 def _call(key: str, model: str, parts: list[dict], schema: dict | None, timeout: int):
     config: dict = {"maxOutputTokens": 2048}
     if schema:
@@ -171,9 +188,9 @@ def _read(source: str | bytes, limit: int, key: str, model: str, template: str, 
     if response.status_code == 429:
         raise IAError("O limite da IA foi atingido. Use os botões ou tente mais tarde.")
     if response.status_code in (400, 401, 403):
-        raise IAError("A chave da IA foi recusada. Confira a seção [gemini] nos Secrets.")
+        raise IAError("O Google recusou a chave. Confira em Menu → Modo inteligente.")
     if response.status_code == 404:
-        raise IAError("O modelo da IA não existe mais. Atualize a seção [gemini] nos Secrets.")
+        raise IAError("O modelo da IA mudou no Google. Use os botões e avise o responsável pelo app.")
     if not response.ok:
         raise IAError("A IA não respondeu. Use os botões por enquanto.")
     try:

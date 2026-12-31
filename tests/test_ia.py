@@ -79,6 +79,19 @@ class IATests(unittest.TestCase):
                          (None, None, 6, None, None))
         self.assertTrue(result["alert"] and result["limitation"])
 
+    def test_key_is_checked_without_sending_personal_data(self):
+        good = "chave-de-teste-inventada-123"
+        with patch.object(self.ia.requests, "get", return_value=self.reply({})) as get:
+            self.ia.check_key(good)
+        self.assertNotIn(good, get.call_args.args[0])  # nunca no endereço, que fica em registros
+        self.assertEqual(get.call_args.kwargs["headers"], {"x-goog-api-key": good})
+        with patch.object(self.ia.requests, "get", return_value=self.reply({}, 400)), self.assertRaisesRegex(self.ia.IAError, "recusou"):
+            self.ia.check_key(good)
+        for bad in ("", "curta", "tem espaço no meio da chave toda", "x" * 20 + ";"):
+            with patch.object(self.ia.requests, "get") as get, self.assertRaisesRegex(self.ia.IAError, "não parece"):
+                self.ia.check_key(bad)
+            self.assertFalse(get.called)
+
     def test_warning_signs_do_not_depend_on_the_ai(self):
         calm = {"feeling": 4, "sleep_hours": None, "pain_areas": [], "other_pain": False, "alert": False}
         self.assertTrue(self.understand("estou com dor no peito", self.reply(calm))["alert"])

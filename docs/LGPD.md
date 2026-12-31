@@ -26,6 +26,7 @@ Dado de saúde é dado sensível (art. 5º, II).
 | Usos da IA por dia | Limitar o uso | Supabase, `ai_usage` | Dias com mais de 30 dias são apagados no próximo uso da IA; o resto, com a conta |
 | **Relato por voz ou texto** | Preencher campos | Passa pelo Streamlit e vai ao Google. O áudio não é guardado; o texto do dia vira a observação em `checkins` se a pessoa confirmar | No app, como `checkins`. No Google, conforme os termos dele |
 | Sessão de login | Continuar conectado | Cookie no navegador; no app reserva, armazenamento do navegador | Cookie: 30 dias ou até sair. App reserva: até sair |
+| Chave do Gemini da própria pessoa, se ela quiser | Usar a IA com a conta dela | Cookie no navegador; passa pela memória do Streamlit | Até 180 dias, ou até remover ou sair |
 | Treinos feitos sem internet | Funcionar offline | Aparelho da pessoa | Até a pessoa apagar os dados do navegador |
 | Cópia baixada | Guardar ou levar os dados | Aparelho da pessoa, sem cifra | Decisão da pessoa |
 | Registros técnicos dos fornecedores, como endereço IP | Operação e segurança | Supabase, Streamlit, GitHub e Google | ⚖️ Verificar em cada fornecedor |
@@ -98,6 +99,7 @@ Guarde por **no mínimo 5 anos** o registro de todo incidente, comunicado ou nã
 - [ ] **Texto do consentimento** e da política, inclusive a declaração de idade.
 - [ ] **Contratos** de tratamento de dados com Supabase, Streamlit e Google.
 - [ ] **Gemini:** uso com dado de saúde. O plano gratuito não serve para isso, pelos próprios termos. Os termos também proíbem uso em prática clínica ou para dar orientação médica.
+- [ ] **Chave gratuita da própria pessoa:** o app avisa para não falar de doença nesse modo, mas não consegue impedir. Avaliar se basta.
 - [ ] **Encarregado** (art. 41): se pode ser dispensado como agente de pequeno porte ou se o tratamento é de alto risco. Mesmo com dispensa, é preciso um canal de contato.
 - [ ] **Relatório de impacto** (art. 38): a ANPD pode exigir, inclusive para dado sensível.
 - [ ] **Registro das operações** (art. 37): se a seção 2 basta.

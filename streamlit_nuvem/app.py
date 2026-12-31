@@ -1,5 +1,6 @@
 """Fitness Manager online: registrar o treino, o dia e a ficha, e ver a evolução em um lugar só."""
 
+import hashlib
 import json
 import re
 import sys
@@ -35,6 +36,7 @@ def drop_stale_modules():
 drop_stale_modules()
 
 import altair as alt
+import ajuda
 import cloud
 import conta
 import ia
@@ -93,6 +95,7 @@ OFFLINE_APP = "https://mayerikson.github.io/Fitness-Manager/"
 COLOR = "#168a5a"
 ICON = Path(__file__).resolve().parents[1] / "academia_offline" / "icon-192.png"
 COOKIE = "fitness_manager_sessao"
+AI_COOKIE = "fitness_manager_ia"
 QUICK = {"Estou bem": 4, "Normal": 3, "Dormi mal": 2, "Cansado": 2, "Exausto": 1, "Com dor": None}
 EMPTY_DAY = {"sleep_hours": None, "weight_kg": None, "pain": False, "pain_areas": [], "alert": False, "note": None,
              "waist_cm": None, "neck_cm": None, "hip_cm": None}
@@ -135,13 +138,27 @@ def forgot_password(config):
                            "espere uma hora antes de pedir outro.")
 
 
-def write_cookie(token):
-    """Guarda a sessão (nunca a senha) neste navegador, ou apaga quando token é vazio."""
-    if token and not re.fullmatch(r"[A-Za-z0-9._-]{1,200}", token):
+def write_cookie(token, name=COOKIE, days=30):
+    """Guarda a sessão (nunca a senha) ou a chave da IA da pessoa neste navegador. Vazio apaga."""
+    if token and not re.fullmatch(r"[A-Za-z0-9._-]{1,400}", token):
         return
-    age = 60 * 60 * 24 * 30 if token else 0
-    st.html("<script>document.cookie = " + json.dumps(f"{COOKIE}={token}; path=/; max-age={age}; SameSite=Strict")
+    age = 60 * 60 * 24 * days if token else 0
+    st.html("<script>document.cookie = " + json.dumps(f"{name}={token}; path=/; max-age={age}; SameSite=Strict")
             + " + (location.protocol === 'https:' ? '; Secure' : '');</script>", unsafe_allow_javascript=True)
+
+
+def _owner():
+    """Marca de quem é a chave: outra conta no mesmo navegador não a usa."""
+    return hashlib.sha256(st.session_state.store.email.casefold().encode()).hexdigest()[:12]
+
+
+def own_key():
+    """Chave do Gemini da própria pessoa. Fica no navegador dela, nunca no banco."""
+    if "ai_key" not in st.session_state:
+        saved = st.context.cookies.get(AI_COOKIE)
+        mark, _, key = saved.partition(".") if isinstance(saved, str) else ("", "", "")
+        st.session_state.ai_key = key if mark == _owner() and ia.KEY.fullmatch(key) else ""
+    return st.session_state.ai_key
 
 
 def forget(message=None):
@@ -164,6 +181,7 @@ def leave(message=None):
         if name in st.session_state:
             st.session_state[name].sign_out()
     forget(message)
+    st.session_state.forget_key = True  # quem toca em Sair pode estar no aparelho de outra pessoa
     st.rerun()
 
 
@@ -187,6 +205,8 @@ def login():
                 st.stop()
     if st.session_state.get("signed_out"):
         write_cookie("")
+        if st.session_state.get("forget_key"):
+            write_cookie("", AI_COOKIE)
     if st.session_state.get("message"):
         st.warning(st.session_state.message)
     if config:
@@ -246,16 +266,23 @@ def done(message):
 # ---------- primeiro acesso ----------
 
 def ia_settings():
+    """A chave da própria pessoa vale primeiro. A do dono do app serve a todos, ou só aos e-mails listados em [gemini]."""
     try:
         section = st.secrets["gemini"]
-        return section["key"].strip(), section.get("model", ia.MODEL).strip()
+        shared, model = section["key"].strip(), section.get("model", ia.MODEL).strip()
+        allowed = section.get("emails")
     except (KeyError, FileNotFoundError):
+        shared, model, allowed = None, ia.MODEL, None
+    if own_key():
+        return own_key(), model
+    if allowed is not None and st.session_state.store.email.casefold() not in {email.strip().casefold() for email in allowed}:
         return None
+    return (shared, model) if shared else None
 
 
 def ask_ai(read, source, config):
     """Conta o uso no banco antes de falar com a IA. Sem contagem, nada é enviado."""
-    if source.strip():
+    if source.strip() and not own_key():  # com a chave da pessoa, o limite é o dela no Google
         try:
             left = st.session_state.store.use_ai()
         except SignedOut:
@@ -361,6 +388,9 @@ def interview(profile, label, checkins=()):
     """Entrevista: a pessoa conta, a IA preenche, e as perguntas mostram só o que falta conferir."""
     config = ai_on()
     heard = st.session_state.get("interview")
+    if not config and not isinstance(st.session_state.store, Demo):
+        st.button("Prefere falar? Ligue o modo inteligente", icon=":material/bolt:", key="to-smart-interview", type="tertiary",
+                  on_click=open_page, args=("inteligente",))
     if config and heard is None:
         voice = spoken("Conte sobre você, falando", "story")
         with st.expander("O que eu falo?"):
@@ -476,6 +506,65 @@ def proposal(data, button, day):
     show_items(items)
 
 
+def smart_page(data):
+    """Os dois modos e o passo a passo da chave."""
+    st.subheader("Modo normal ou modo inteligente?")
+    st.write("O app funciona inteiro no modo normal. O inteligente é um extra para quem prefere falar.")
+    st.markdown(ajuda.MODES)
+    if isinstance(st.session_state.store, Demo):
+        st.info("Na demonstração, o modo inteligente fica desligado.")
+        return
+    allowed, settings = conta.ai_allowed(data["privacy"]), ia_settings()
+    if allowed and settings:
+        st.success("**Modo inteligente ligado.** O microfone está em **Treino → Como estou hoje?** e na entrevista.")
+    else:
+        st.info("**Você está no modo normal.** Para ligar o inteligente, faça o que falta abaixo.")
+    st.markdown(f"#### 1. Autorizar {'✅' if allowed else ''}")
+    if allowed:
+        st.write("Você autorizou enviar ao Google Gemini o que falar ou escrever para a IA. Para retirar, use Conta e privacidade.")
+    else:
+        st.write("O que você falar ou escrever para a IA vai para o Google Gemini, inclusive sobre saúde. Só com a sua autorização.")
+        if st.button("Autorizo", type="primary"):
+            st.session_state.store.record("ai_consent", conta.POLICY)
+            done("Autorizado.")
+    st.markdown(f"#### 2. Ter uma chave {'✅' if settings else ''}")
+    if own_key():
+        st.write("Usando a **sua chave**, guardada só neste navegador.")
+        if st.button("Remover minha chave"):
+            st.session_state.ai_key = ""
+            done("Chave removida deste navegador.")
+        return
+    if settings:
+        st.write("Você já pode usar a chave do app, com até 20 usos por dia. Se preferir, use a sua.")
+    with st.expander("Como pegar a minha chave, passo a passo", expanded=not settings):
+        st.markdown(ajuda.STEPS)
+        st.warning(ajuda.FREE)
+        st.link_button("Abrir a página do Google", ajuda.KEY_PAGE, width="stretch")
+        with st.form("ai-key", clear_on_submit=True):
+            key = st.text_input("Cole a sua chave aqui", type="password", autocomplete="off")
+            if st.form_submit_button("Testar e ligar", type="primary", width="stretch"):
+                try:
+                    with st.spinner("Testando…"):
+                        ia.check_key(key.strip())
+                except ia.IAError as exc:
+                    st.error(str(exc))
+                else:
+                    st.session_state.ai_key = key.strip()
+                    done("Funcionou! Sua chave está ligada." if allowed else "Chave certa. Agora falta só autorizar, no passo 1.")
+
+
+def questions():
+    st.markdown("#### Perguntas e respostas")
+    for question, answer in ajuda.FAQ:
+        with st.expander(question):
+            st.write(answer)
+
+
+def encourage(day):
+    text, source, link = ajuda.message(day)
+    st.markdown(f"💪 {text}" + (f" [{source}]({link})" if source else ""))
+
+
 def how_to_use():
     st.markdown("1. **Antes de treinar**, na aba Treino, toque em **Como estou hoje?** e conte se dormiu bem ou se algo dói. O treino se ajusta.\n"
                 "2. Toque em **Vamos treinar**. Em cada exercício, o vídeo já aparece: toque em **Ver agora** ou escolha outro.\n"
@@ -554,8 +643,9 @@ def tell_form():
     """Voz ou texto livre, só com a IA ligada e autorizada."""
     config = ai_on()
     if not config:
-        if ia_settings() and not isinstance(st.session_state.store, Demo):
-            st.caption("Quer contar falando? Autorize a IA em Menu → Conta e privacidade.")
+        if not isinstance(st.session_state.store, Demo):
+            st.caption("Quer contar falando, em vez de tocar nos botões?")
+            st.button("Conhecer o modo inteligente", icon=":material/bolt:", key="to-smart", on_click=open_page, args=("inteligente",))
         return
     voice = spoken("Conte como você está, falando", "tell")
     with st.form("tell", border=False):
@@ -718,6 +808,7 @@ def ready_to_start(items, chosen, day):
         st.markdown(f"**Hoje trabalha:** {works}.")
     for item in items:
         st.text(f"{item['exercise']} · {item['sets']} × {item['reps']}")
+    encourage(day)
     if st.button("Vamos treinar", type="primary", icon=":material/fitness_center:", width="stretch"):
         st.session_state[f"started-{day}"] = True
         st.rerun()
@@ -1223,6 +1314,7 @@ with st.container(horizontal=True, vertical_alignment="center"):
     with st.popover("Menu", icon=":material/menu:", key=f"menu-{st.session_state.get('page')}"):
         update = st.button("Atualizar", width="stretch")
         st.button("Como usar", width="stretch", on_click=open_page, args=("ajuda",))
+        st.button("Modo inteligente", width="stretch", on_click=open_page, args=("inteligente",))
         st.button("Conta e privacidade", width="stretch", on_click=open_page, args=("conta",))
         exit_app = st.button("Sair", width="stretch")
 if update:
@@ -1237,10 +1329,17 @@ try:
     data, day = load(), today()
     if not demo:
         write_cookie(store.refresh_token if st.session_state.get("remember") else "")
+        key = own_key()
+        write_cookie(f"{_owner()}.{key}" if key and st.session_state.get("remember") else "", AI_COOKIE, 180)
     if st.session_state.get("page") == "ajuda":
         st.button("← Voltar ao treino", on_click=open_page, args=(None,))
         st.subheader("Como usar")
         how_to_use()
+        questions()
+        st.stop()
+    if st.session_state.get("page") == "inteligente":
+        st.button("← Voltar ao treino", on_click=open_page, args=(None,))
+        smart_page(data)
         st.stop()
     if st.session_state.get("page") == "conta":
         st.button("← Voltar ao treino", on_click=open_page, args=(None,))
@@ -1256,6 +1355,9 @@ try:
     with tabs[0]:
         if data["profile"] and data["profile"].get("limitation") and not conta.cleared(data["privacy"]):
             medical_reminder(data)
+        back = ajuda.welcome_back(data["workouts"], day)
+        if back:
+            st.info(back, icon="👋")
         remind = not demo and conta.needs_copy(data["workouts"], data["privacy"], day)
         started = any(w["date"] == day.isoformat() for w in data["workouts"])
         if remind and not started:

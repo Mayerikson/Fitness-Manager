@@ -64,6 +64,12 @@ Permite escrever "dormi mal e meu ombro dói" em vez de marcar botões. A IA só
 
 Cada pessoa pode usar a IA 20 vezes por dia. O contador fica no banco; por isso, execute `supabase/schema.sql` antes de atualizar o app.
 
+**Só para você:** por padrão, a sua chave serve a todas as contas. Para reservá-la, acrescente dentro de `[gemini]` a linha abaixo. As outras pessoas usam a chave delas, em **Menu → Modo inteligente**.
+
+```toml
+emails = ["SEU_EMAIL_DE_LOGIN"]
+```
+
 Esta chave é **secreta**: fica só nos Secrets, nunca no GitHub nem em conversas. São enviados apenas o que você escreve ou grava e as instruções; o app não guarda o áudio e não acrescenta peso, medidas nem e-mail.
 
 ## 5. Ligar "Esqueci minha senha" (opcional)
