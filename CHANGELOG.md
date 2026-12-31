@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.1.0-beta.35 — Anilha: nome novo, entrevista curta e foco em pernas e glúteos
+
+- O aplicativo passa a se chamar **Anilha**. Endereços, repositório, login lembrado e cópias antigas continuam funcionando.
+- A entrevista tem quatro perguntas: objetivo, momento do treino, dias por semana e saúde. Medidas, alimentação e o resto ficaram opcionais.
+- Nenhum objetivo vem marcado.
+- **Pernas e glúteos:** foco que a pessoa escolhe ao receber a ficha, com as mesmas regras de dor e de volta gradual. Entraram cadeira abdutora e abdução na polia.
+- Não muda o banco.
+
 ## 5.1.0-beta.34 — mais rápido
 
 - Salvar uma série fazia 10 idas ao banco, uma por vez; agora faz 3. Só o que mudou é lido de novo.

@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import streamlit as st
+from ajuda import APP
 from cloud import CloudError, WrongCode, backup, read_backup
 
 POLICY = "2"  # aumente quando a política mudar; o app pede a autorização de novo
@@ -106,7 +107,7 @@ def page(store, data: dict, day: date, *, demo: bool, reload, leave) -> None:
             pass  # a cópia já foi baixada; só a data não ficou registrada
         st.session_state.pop("data", None)
 
-    st.download_button("Baixar todos os meus dados", backup(data, datetime.now(timezone.utc)), f"fitness-manager-{day}.json",
+    st.download_button("Baixar todos os meus dados", backup(data, datetime.now(timezone.utc)), f"{APP.lower()}-{day}.json",
                        "application/json", on_click=exported)
     with st.expander("Restaurar de uma cópia"):
         st.write("Traz de volta o que está no arquivo. O que tiver a mesma data ou o mesmo treino é substituído; o resto continua.")
@@ -204,7 +205,7 @@ def _second_step(store, reload) -> None:
 
 def code_screen(store, enter, leave) -> None:
     """Depois da senha, quando a segunda etapa está ligada."""
-    st.write("Abra o autenticador no celular e digite o código do Fitness Manager.")
+    st.write(f"Abra o autenticador no celular e digite o código do {APP}. Se você ligou antes da troca de nome, ele aparece como Fitness Manager.")
     with st.form("login-code"):
         code = st.text_input("Código de 6 números", max_chars=7, autocomplete="one-time-code")
         send = st.form_submit_button("Entrar", type="primary", width="stretch")

@@ -333,6 +333,12 @@ class CloudPanelTests(unittest.TestCase):
         def field(items, label):
             return next(i for i in items if i.label.startswith(label))
 
+        self.assertIsNone(field(app.radio, "Como está seu treino").value)  # nada vem escolhido pela pessoa
+        field(app.button, "Montar meu treino").click().run()
+        self.assertIn("objetivo", app.error[0].value)
+        self.assertIsNone(store.profile())
+        field(app.selectbox, "O que você quer").select("fat_loss")
+        field(app.radio, "Como está seu treino").set_value("returning")
         field(app.number_input, "Idade").set_value(40)
         field(app.number_input, "Peso").set_value(82.5)
         field(app.number_input, "Altura").set_value(175.0)
@@ -433,6 +439,14 @@ class CloudPanelTests(unittest.TestCase):
         self.assertTrue([b for b in app.button if b.label == "Salvar série"])
         self.press(app, "Salvar série")
         self.assertTrue([b for b in app.button if b.label == "Salvar série"])  # depois da primeira série, continua no treino
+
+    def test_new_person_can_choose_legs_and_glutes(self):
+        store = self.cloud.Demo(app_today())
+        store._plans, store._checkins, store._workouts = [], [], []
+        app = self.open_app(store)
+        next(c for c in app.get("button_group") if c.label == "Onde você quer mais foco?").set_value("Pernas e glúteos").run()
+        self.press(app, "Começar com esta ficha")
+        self.assertIn("glúteos", store.plans()[0]["name"])
 
     def test_ready_videos_appear_in_the_workout_without_searching(self):
         store = self.cloud.Demo(app_today())
