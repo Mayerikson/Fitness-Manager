@@ -58,11 +58,11 @@ Permite escrever "dormi mal e meu ombro dói" em vez de marcar botões. A IA só
    key = "SUA_CHAVE"
    ```
 
-3. Salve. O campo **Conte como você está** aparece na aba Treino.
+3. Salve. No primeiro acesso, a IA faz a entrevista inicial. Depois, o campo **Conte como você está** aparece na aba Treino.
 
 **Gratuito ou pago?** No plano gratuito, o Google pode usar os textos para melhorar produtos, revisores humanos podem lê-los, e os termos pedem para não enviar informações sensíveis ou pessoais. Relato de dor é informação de saúde. Para uso real, ative o faturamento e um limite de gasto no projeto da chave; no plano pago, os textos não são usados para melhorar produtos.
 
-Esta chave é **secreta**: fica só nos Secrets, nunca no GitHub nem em conversas. São enviados apenas o texto escrito e as instruções; peso, medidas e e-mail não vão.
+Esta chave é **secreta**: fica só nos Secrets, nunca no GitHub nem em conversas. São enviados apenas o texto que você escreve e as instruções; o app não acrescenta peso, medidas nem e-mail.
 
 ## Confira a privacidade
 

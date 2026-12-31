@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.1.0-beta.19 — entrevista no primeiro acesso, técnicas e cardio
+
+- Primeiro acesso começa por uma conversa: a pessoa conta sua história, a IA preenche as respostas e a tela mostra o que faltou dizer. Sem IA, as mesmas perguntas aparecem direto.
+- Novo objetivo **Perder peso**, tempo parado, regiões com dor e atividades de que gosta. A ficha evita exercícios que costumam exigir a região informada.
+- **Como treinar melhor:** aquecimento, execução, descanso, progressão e volta depois de uma pausa, conforme a entrevista.
+- **Adicionar bicicleta, esteira ou outra atividade**, com minutos e esforço, gráfico semanal e registro também pelo texto livre ("já fiz 30 minutos de bicicleta").
+- Contar só uma atividade não altera mais o que já foi marcado sobre o dia.
+- Banco: tabela `cardio` e novas colunas em `profiles`. Execute `supabase/schema.sql` de novo antes de atualizar.
+
 ## 5.1.0-beta.18 — atualização sem quebrar o app online
 
 - Depois de um merge, o Streamlit Cloud misturava a tela nova com módulos antigos da memória e mostrava `ImportError`. O app agora descarta os módulos antigos e mantém a sessão aberta.

@@ -34,14 +34,35 @@ class IATests(unittest.TestCase):
     def test_answer_becomes_the_same_fields_as_the_buttons(self):
         result = self.understand("dormi 4 horas e o ombro dói", self.reply(
             {"feeling": 2, "sleep_hours": 4, "pain_areas": ["Ombro"], "other_pain": False, "alert": False}))
-        self.assertEqual(result, {"feeling": 2, "sleep_hours": 4.0, "pain_areas": ["Ombro"], "alert": False, "pain": True})
+        self.assertEqual(result, {"feeling": 2, "sleep_hours": 4.0, "pain_areas": ["Ombro"], "alert": False, "pain": True, "activities": []})
         self.assertNotIn("chave-de-teste", json.dumps(self.post.call_args.kwargs["json"]))
 
     def test_invalid_values_are_dropped(self):
         result = self.understand("ok", self.reply(
             {"feeling": 99, "sleep_hours": 80, "pain_areas": ["Alma", {}, "Joelho"], "alert": "sim", "treino": "corra 40 km"}))
-        self.assertEqual(result, {"feeling": 3, "sleep_hours": None, "pain_areas": ["Joelho"], "alert": False, "pain": True})
-        self.assertEqual(self.understand("ok", self.reply("[1] {\"feeling\": true}"))["feeling"], 3)
+        self.assertEqual(result, {"feeling": None, "sleep_hours": None, "pain_areas": ["Joelho"], "alert": False, "pain": True, "activities": []})
+        self.assertIsNone(self.understand("ok", self.reply("[1] {\"feeling\": true}"))["feeling"])
+
+    def test_activities_need_a_known_kind_and_minutes(self):
+        rows = [{"kind": "Bicicleta", "minutes": 30}, {"kind": "Voar", "minutes": 30}, {"kind": "Esteira", "minutes": 0}, "x", {"kind": []}]
+        self.assertEqual(self.understand("fiz bicicleta", self.reply({"activities": rows}))["activities"], rows[:1])
+
+    def interview(self, text, answer):
+        with patch.object(self.ia.requests, "post", return_value=self.reply(answer)):
+            return self.ia.interview(text, "chave-de-teste")
+
+    def test_interview_fills_the_profile_and_shows_what_is_missing(self):
+        result = self.interview("fiquei 3 meses parado, quero perder peso", {
+            "experience": None, "months_off": 3, "goal": "fat_loss", "days_per_week": None, "minutes": None,
+            "pain_areas": ["Joelho"], "limitation": False, "cardio": ["Bicicleta", "Voar"]})
+        self.assertEqual(result, {"experience": "returning", "months_off": 3, "goal": "fat_loss", "days_per_week": None, "minutes": None,
+                                  "pain_areas": ["Joelho"], "limitation": False, "cardio": ["Bicicleta"], "alert": False})
+
+    def test_interview_drops_invalid_values(self):
+        result = self.interview("tenho dor no peito", {"experience": ["x"], "goal": "voar", "days_per_week": 9, "minutes": -5, "months_off": "3"})
+        self.assertEqual((result["experience"], result["goal"], result["days_per_week"], result["minutes"], result["months_off"]),
+                         (None, None, 6, None, None))
+        self.assertTrue(result["alert"] and result["limitation"])
 
     def test_warning_signs_do_not_depend_on_the_ai(self):
         calm = {"feeling": 4, "sleep_hours": None, "pain_areas": [], "other_pain": False, "alert": False}

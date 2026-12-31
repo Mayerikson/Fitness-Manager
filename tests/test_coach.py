@@ -92,6 +92,25 @@ class CoachTests(unittest.TestCase):
         self.assertEqual(c.personalize(self.profile(goal="strength", experience="new"))[1][0]["reps"], "8-12")
         self.assertEqual(c.TEMPLATES[full][0]["sets"], 3)  # o modelo original não muda
 
+    def test_interview_shapes_the_plan_and_the_tips(self):
+        c = self.coach
+        back = self.profile(experience="returning", months_off=3, goal="fat_loss", pain_areas=["Joelho"], cardio=["Bicicleta"])
+        _, items, reasons = c.personalize(back)
+        self.assertFalse([i for i in items if c.hurts(i["exercise"], back)])
+        self.assertIn("perder peso", " ".join(reasons))
+        tips = dict(c.how_to_train(back))
+        self.assertIn("3 meses", tips["Primeiras 2 semanas"])
+        self.assertIn("bicicleta", tips["Bicicleta ou esteira"])
+        self.assertNotIn("Primeiras 2 semanas", dict(c.how_to_train(self.profile())))
+        for area in c.PAIN_AREAS:
+            for days in (3, 4, 6):
+                self.assertTrue(c.personalize(self.profile(pain_areas=[area], days_per_week=days))[1])
+        self.assertTrue(c.personalize(self.profile(pain_areas=list(c.PAIN_AREAS)))[1])
+
+    def test_cardio_week_counts_seven_days(self):
+        rows = [{"date": (TODAY - timedelta(days=n)).isoformat(), "minutes": 30} for n in (0, 6, 7)]
+        self.assertIn("60 minutos", self.coach.cardio_week(rows, TODAY))
+
     def test_body_fat_estimate(self):
         man = {"waist_cm": 88, "neck_cm": 39, "hip_cm": None}
         self.assertAlmostEqual(self.coach.body_fat(self.profile(), man), 18.4, delta=0.2)

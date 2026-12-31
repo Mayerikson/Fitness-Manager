@@ -106,11 +106,20 @@ class Cloud:
         return self._rows("plans", "id,name,items,used_at,started_at", "used_at.desc")
 
     def profile(self) -> dict | None:
-        rows = self._rows("profiles", "sex,height_cm,goal,experience,days_per_week,minutes,limitation", "user_id")
+        rows = self._rows("profiles", "sex,height_cm,goal,experience,days_per_week,minutes,limitation,months_off,pain_areas,cardio", "user_id")
         return rows[0] if rows else None
 
     def videos(self) -> list[dict]:
         return self._rows("videos", "name,muscle,url", "muscle,name")
+
+    def cardio(self) -> list[dict]:
+        return self._rows("cardio", "id,date,kind,minutes,effort", "date.desc,id")
+
+    def save_cardio(self, row: dict) -> None:
+        self._save("cardio", "id", row)
+
+    def delete_cardio(self, row_id: str) -> None:
+        self._table("DELETE", "cardio", params={"id": f"eq.{row_id}"})
 
     def save_profile(self, row: dict) -> None:
         self._save("profiles", "", row)
@@ -148,7 +157,9 @@ class Demo:
                            "pain": False, "note": None, "waist_cm": round(88 + n * 0.06, 1) if n % 14 == 1 else None,
                            "neck_cm": 39.0 if n % 14 == 1 else None, "hip_cm": None} for n in range(1, 60, 2)]
         self._profile = {"sex": "male", "height_cm": 175, "goal": "hypertrophy", "experience": "regular",
-                         "days_per_week": 3, "minutes": 60, "limitation": False}
+                         "days_per_week": 3, "minutes": 60, "limitation": False, "months_off": 0, "pain_areas": [], "cardio": ["Bicicleta"]}
+        self._cardio = [{"id": f"demo-{n}", "date": (today - timedelta(days=n)).isoformat(), "kind": ("Bicicleta", "Esteira")[n % 2],
+                         "minutes": 20 + n % 3 * 5, "effort": "moderate"} for n in range(2, 50, 5)]
         name = next(iter(TEMPLATES))
         self._plans = [{"id": "demo", "name": name, "items": TEMPLATES[name], "used_at": today.isoformat(),
                         "started_at": (today - timedelta(days=30)).isoformat()}]
@@ -168,6 +179,15 @@ class Demo:
     def videos(self):
         from coach import VIDEOS
         return [{"name": name, "muscle": "Exemplos", "url": url} for name, url in VIDEOS.items()]
+
+    def cardio(self):
+        return sorted(self._cardio, key=lambda row: row["date"], reverse=True)
+
+    def save_cardio(self, row):
+        self._cardio = self._cardio + [row]
+
+    def delete_cardio(self, row_id):
+        self._cardio = [c for c in self._cardio if c["id"] != row_id]
 
     def save_profile(self, row):
         self._profile = row
@@ -211,16 +231,16 @@ def load_history(workouts: list[dict], exercise: str) -> list[dict]:
             for day, entries in sorted(days.items()) if entries]
 
 
-def weekly_counts(workouts: list[dict], today: date, weeks: int = 12) -> list[dict]:
-    """Treinos por semana, de segunda a domingo. Semanas sem treino aparecem com zero."""
+def weekly_counts(workouts: list[dict], today: date, weeks: int = 12, *, field: str | None = None, title: str = "Treinos") -> list[dict]:
+    """Treinos (ou a soma de um campo) por semana, de segunda a domingo. Semanas vazias aparecem com zero."""
     monday = today - timedelta(days=today.weekday())
     counts = {monday - timedelta(weeks=n): 0 for n in reversed(range(weeks))}
     for workout in workouts:
         day = date.fromisoformat(workout["date"])
         week = day - timedelta(days=day.weekday())
         if week in counts:
-            counts[week] += 1
-    return [{"Semana": f"{week:%d/%m}", "Treinos": count} for week, count in counts.items()]
+            counts[week] += workout[field] if field else 1
+    return [{"Semana": f"{week:%d/%m}", title: count} for week, count in counts.items()]
 
 
 def export_document(workouts: list[dict]) -> str:
