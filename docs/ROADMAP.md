@@ -1,6 +1,6 @@
 # Roadmap
 
-Atualizado na 5.1.0-beta.27, em 30/12/2026. O histórico do que já saiu está em `CHANGELOG.md`.
+Atualizado na 5.1.0-beta.28, em 30/12/2026. O histórico do que já saiu está em `CHANGELOG.md`.
 
 Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o treino, depois o resto. Não construir para muitos usuários antes de o app ser útil para um.
 
@@ -16,6 +16,7 @@ Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o t
 - Resumo da semana, comparado com a anterior, na aba Evolução.
 - Adicionar, corrigir e apagar vídeos próprios na aba Vídeos.
 - Limite de 20 usos da IA por dia para cada pessoa.
+- "Esqueci minha senha", pronto e desligado até a configuração em `docs/NUVEM.md`.
 
 ## Agora: uso real (3 a 4 semanas)
 
@@ -27,7 +28,7 @@ Regra de prioridade: primeiro o que protege os dados, depois o que atrapalha o t
 ## Depois: antes da segunda pessoa usar
 
 - [ ] Plano pago do Supabase, com cópia diária automática.
-- [ ] "Esqueci minha senha" por e-mail. Depende de configurar no Supabase o endereço de retorno e um serviço de e-mail próprio.
+- [ ] Ligar "Esqueci minha senha": endereço de retorno e serviço de e-mail próprio no Supabase.
 - [ ] Contato oficial do responsável pelos dados em `[privacidade]`, nos Secrets.
 - [ ] Revisão da política e da transferência internacional de dados por um advogado.
 - [ ] Revisão das regras de treino por um profissional de educação física.

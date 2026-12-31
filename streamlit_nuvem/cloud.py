@@ -54,6 +54,17 @@ def _claim(token: str, name: str):
         return None
 
 
+def ask_password_link(url: str, key: str, email: str, reset_url: str) -> None:
+    """Pede o e-mail de senha nova. Não diz se a conta existe: o serviço só recusa ou demora mais quando ela existe."""
+    started = time.monotonic()
+    try:
+        requests.post(f"{url.rstrip('/')}/auth/v1/recover", params={"redirect_to": reset_url}, json={"email": email.strip()},
+                      headers={"apikey": key}, timeout=15)
+    except requests.RequestException as exc:
+        raise CloudError("Não foi possível falar com o banco online. Ele pode estar pausado.") from exc
+    time.sleep(max(0, 3 - (time.monotonic() - started)))
+
+
 class Cloud:
     """Uma sessão autenticada. Usa a chave pública e o token do usuário; o banco aplica as permissões."""
 

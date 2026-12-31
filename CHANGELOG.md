@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.1.0-beta.28 — "Esqueci minha senha"
+
+- Link na tela de login que envia um e-mail para criar outra senha. Fica **desligado** até existir `reset_url` em `[supabase]`, nos Secrets. Passo a passo em `docs/NUVEM.md`.
+- A resposta é a mesma, exista ou não a conta.
+- Página nova `nova-senha.html` no app reserva. Com a segunda etapa ligada, pede o código do autenticador. Ao terminar, desconecta todos os aparelhos.
+
 ## 5.1.0-beta.27 — limite diário da IA por pessoa
 
 **Execute `supabase/schema.sql` antes de atualizar.**

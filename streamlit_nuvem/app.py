@@ -34,6 +34,7 @@ def drop_stale_modules():
 drop_stale_modules()
 
 import altair as alt
+import cloud
 import conta
 import ia
 import streamlit as st
@@ -90,6 +91,32 @@ def settings():
         return section["url"].strip(), section["key"].strip()
     except (KeyError, FileNotFoundError):
         return None
+
+
+def reset_address():
+    """Página onde a senha nova é criada. Sem ela nos Secrets, "Esqueci minha senha" não aparece."""
+    try:
+        address = st.secrets["supabase"].get("reset_url", "").strip()
+    except (KeyError, FileNotFoundError):
+        return None
+    return address if address.startswith("https://") else None
+
+
+def forgot_password(config):
+    address = reset_address()
+    if not address:
+        return
+    with st.expander("Esqueci minha senha"), st.form("forgot"):
+        email = st.text_input("E-mail da conta", autocomplete="username")
+        if st.form_submit_button("Enviar link", width="stretch") and email.strip():
+            try:
+                with st.spinner("Pedindo o link…"):
+                    cloud.ask_password_link(*config, email, address)
+            except CloudError as exc:
+                st.error(str(exc))
+            else:  # a mesma resposta, exista ou não a conta
+                st.success("Se houver uma conta com este e-mail, o link chega em alguns minutos. Não chegou? Veja o spam e "
+                           "espere uma hora antes de pedir outro.")
 
 
 def write_cookie(token):
@@ -160,6 +187,7 @@ def login():
                 st.error(str(exc))
             else:
                 enter(store, remember)
+        forgot_password(config)
     else:
         st.info("O banco online ainda não foi configurado.")
     if st.button("Ver demonstração com dados fictícios"):
